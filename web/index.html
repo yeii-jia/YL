@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="zh-Hans" data-contrast="normal" data-font="100">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕</title>
+  <meta name="description" content="一路同声 EchoWay：本机运行的粤语、普通话、English 实时同传与无障碍字幕助手 —— 实时同传、课堂大屏、拍照翻译、逐句朗读，音频不离开设备。"/>
+  <meta name="theme-color" content="#0B1220"/>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg"/>
+  <link rel="stylesheet" href="./styles.css"/>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <!-- 图标符号表（内联 SVG，无外部依赖） -->
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 10 3.6h4a1.5 1.5 0 0 1 1.2.7L16.3 6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.5"/><circle cx="12" cy="7.9" r=".7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7.5 11.5 12 16l4.5-4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9 6.5V4.6A1.1 1.1 0 0 1 10.1 3.5h3.8A1.1 1.1 0 0 1 15 4.6v1.9M18 6.5l-.8 12.2a1.6 1.6 0 0 1-1.6 1.5H8.4a1.6 1.6 0 0 1-1.6-1.5L6 6.5M10 10.5v6M14 10.5v6"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.8v4.4h3.2L12 18V6L7.2 9.8z"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M17.9 6.8a7.4 7.4 0 0 1 0 10.4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 6.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></symbol>
+    <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.35-5.65M20 4v4.5h-4.5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.2l1.9 6 6 1.8-6 1.8-1.9 6-1.9-6-6-1.8 6-1.8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.8" y="6" width="18.4" height="12" rx="2"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M7.5 14h9"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.4 3.5 5.3 3.5 8.6s-1.1 6.2-3.5 8.6c-2.4-2.4-3.5-5.3-3.5-8.6s1.1-6.2 3.5-8.6z"/></symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4" height="6" rx="1.6"/><rect x="17" y="13.5" width="4" height="6" rx="1.6"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H10l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5z"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 3.5 3 2.5-2L20 17"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.4c0 4.2-2.7 7.4-7 9.4-4.3-2-7-5.2-7-9.4V6z"/><path d="M8.8 12.1l2.3 2.3 4.1-4.4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.2 19.5c.5-3.2 2.8-5 5.8-5s5.3 1.8 5.8 5"/><path d="M16.2 5.2a3.2 3.2 0 0 1 0 6.1M17.8 14.8c2 .5 3.2 2.2 3.5 4.7"/></symbol>
+    <symbol id="i-stack" viewBox="0 0 24 24"><path d="M12 3.5 21 8l-9 4.5L3 8z"/><path d="M3 12.2 12 16.7l9-4.5M3 16.2 12 20.7l9-4.5"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <!-- ======================= 顶栏 ======================= -->
+    <header class="topbar">
+      <a class="brand" href="#live" data-goto="live" aria-label="一路同声 EchoWay · 回到实时同传">
+        <img class="brand-logo" src="./assets/logo.svg" width="40" height="40" alt=""/>
+        <span class="brand-text">
+          <span class="brand-line"><span class="brand-cn">一路同声</span><span class="brand-en">EchoWay</span></span>
+          <span class="brand-tag">粤 · 普 · 英 实时同传与无障碍字幕</span>
+        </span>
+      </a>
+
+      <nav class="tabs" role="tablist" aria-label="主要功能">
+        <button type="button" class="tab is-active" role="tab" id="tab-live" data-testid="tab-live" data-tab="live" aria-selected="true" aria-controls="panel-live" tabindex="0">
+          <svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span>实时同传</span>
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-photo" data-testid="tab-photo" data-tab="photo" aria-selected="false" aria-controls="panel-photo" tabindex="-1">
+          <svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg><span>拍照翻译</span>
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-about" data-testid="tab-about" data-tab="about" aria-selected="false" aria-controls="panel-about" tabindex="-1">
+          <svg class="ico" aria-hidden="true"><use href="#i-info"/></svg><span>关于</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="a11y-tools" role="group" aria-label="字幕显示设置">
+          <button type="button" class="icon-btn font-btn" id="font-minus" data-testid="font-minus" aria-label="缩小字幕字号" title="缩小字幕字号">A−</button>
+          <button type="button" class="icon-btn font-btn" id="font-plus" data-testid="font-plus" aria-label="放大字幕字号" title="放大字幕字号">A+</button>
+          <button type="button" class="icon-btn" id="contrast-toggle" data-testid="contrast-toggle" aria-pressed="false" aria-label="高对比模式" title="高对比模式">
+            <svg class="ico" aria-hidden="true"><use href="#i-contrast"/></svg>
+          </button>
+        </div>
+        <button type="button" class="engine-pill" id="engine-status" data-testid="engine-status" data-state="loading" aria-live="polite" title="点击重新检测本地引擎">
+          <span class="engine-dot" aria-hidden="true"></span><span class="engine-label" id="engine-label">本地引擎 · 检测中</span>
+        </button>
+        <button type="button" class="btn btn-primary btn-bigscreen" id="bigscreen-btn" data-testid="bigscreen-btn" aria-label="课堂大屏" title="课堂大屏（全屏字幕）">
+          <svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg><span>课堂大屏</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main" id="main" tabindex="-1">
+      <!-- ======================= 实时同传 ======================= -->
+      <section class="view view-live is-active" id="panel-live" role="tabpanel" aria-labelledby="tab-live" data-view="live">
+        <!-- 窄屏：控制台折叠条 -->
+        <div class="mobile-console-bar">
+          <button type="button" class="btn btn-ghost" id="console-toggle" aria-expanded="true" aria-controls="console">
+            <svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span id="console-toggle-label">收起控制台</span>
+          </button>
+          <span class="mcs-status" id="mobile-status">待机 · 点击麦克风开始</span>
+        </div>
+        <!-- 左：控制台 -->
+        <aside class="console glass" id="console" aria-label="同传控制台">
+          <div class="console-scroll">
+            <section class="c-sec" aria-labelledby="h-source">
+              <div class="c-head"><span class="c-idx">01</span><h2 class="c-title" id="h-source">听到的语言</h2><span class="c-en">SPEAKER</span></div>
+              <div class="chips" role="group" aria-label="听到的语言" id="source-group">
+                <button type="button" class="chip is-active" data-source="auto" aria-pressed="true" title="自动检测粤语 / 普通话 / English"><span class="tri-dots" aria-hidden="true"><i class="d-yue"></i><i class="d-zh"></i><i class="d-en"></i></span>自动</button>
+                <button type="button" class="chip" data-source="yue" aria-pressed="false"><span class="dot yue" aria-hidden="true"></span>粤语</button>
+                <button type="button" class="chip" data-source="zh" aria-pressed="false"><span class="dot zh" aria-hidden="true"></span>普通话</button>
+                <button type="button" class="chip" data-source="en" aria-pressed="false"><span class="dot en" aria-hidden="true"></span>English</button>
+              </div>
+            </section>
+
+            <section class="c-sec" aria-labelledby="h-listen">
+              <div class="c-head"><span class="c-idx">02</span><h2 class="c-title" id="h-listen">我的收听语言</h2><span class="c-en">LISTEN</span></div>
+              <div class="chips" role="group" aria-label="我的收听语言" id="my-lang" data-testid="my-lang">
+                <button type="button" class="chip" data-value="yue" data-lang="yue" aria-pressed="false"><span class="dot yue" aria-hidden="true"></span>粤语</button>
+                <button type="button" class="chip is-active" data-value="zh" data-lang="zh" aria-pressed="true"><span class="dot zh" aria-hidden="true"></span>普通话</button>
+                <button type="button" class="chip" data-value="en" data-lang="en" aria-pressed="false"><span class="dot en" aria-hidden="true"></span>English</button>
+              </div>
+              <div class="voice-row">
+                <label class="field-label" for="voice-select">音色</label>
+                <span class="select-wrap">
+                  <select id="voice-select" data-testid="voice" aria-label="朗读音色"></select>
+                  <svg class="ico select-chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+                </span>
+              </div>
+              <div class="rate-row">
+                <label class="field-label" for="rate">语速</label>
+                <input type="range" id="rate" data-testid="rate" min="-20" max="20" step="5" value="0" aria-label="朗读语速" aria-valuetext="0%"/>
+                <output class="rate-value" id="rate-value" for="rate">+0%</output>
+              </div>
+              <div class="toggle-row">
+                <button type="button" class="switch" id="speak-toggle" data-testid="speak-toggle" role="switch" aria-checked="true" aria-label="自动朗读译文与原文"><span class="switch-thumb" aria-hidden="true"></span></button>
+                <span class="toggle-label">朗读字幕</span>
+                <span class="toggle-hint"><kbd>M</kbd> 快速静音</span>
+              </div>
+            </section>
+
+            <section class="c-sec c-sec-talk" aria-labelledby="h-talk">
+              <div class="c-head"><span class="c-idx">03</span><h2 class="c-title" id="h-talk">说话</h2><span class="c-en">SPEAK</span></div>
+              <div class="talk-row">
+                <div class="mic-wrap">
+                  <span class="mic-rings" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <button type="button" class="mic-btn" id="mic-btn" data-testid="mic-btn" aria-pressed="false" aria-label="开始聆听">
+                    <svg class="ico ico-mic" aria-hidden="true"><use href="#i-mic"/></svg>
+                    <span class="mic-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                  </button>
+                </div>
+                <div class="talk-side">
+                  <div class="mode-seg" role="radiogroup" aria-label="说话模式">
+                    <button type="button" class="mode-btn is-active" role="radio" id="mode-auto" data-testid="mode-auto" data-mode="auto" aria-checked="true">自动聆听</button>
+                    <button type="button" class="mode-btn" role="radio" id="mode-ptt" data-testid="mode-ptt" data-mode="ptt" aria-checked="false">按住说话</button>
+                  </div>
+                  <p class="talk-hint" id="talk-hint">点击麦克风开始；静音约 0.9 秒自动断句，最长 7 秒。</p>
+                  <p class="talk-key"><kbd>Space</kbd> 按住也能说话</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="c-sec" aria-labelledby="h-demo">
+              <div class="c-head"><span class="c-idx">04</span><h2 class="c-title" id="h-demo">示例课堂</h2><span class="c-en">DEMO</span><span class="c-note">真实走管线</span></div>
+              <div class="samples">
+                <button type="button" class="sample" data-sample="yue" data-testid="sample-yue" aria-label="播放粤语课堂示例">
+                  <span class="sample-badge yue" aria-hidden="true">粤</span>
+                  <span class="sample-text"><strong>粤语课堂</strong><small>12.2s · 云龙 · 粤→英</small></span>
+                  <svg class="ico sample-play" aria-hidden="true"><use href="#i-play"/></svg>
+                </button>
+                <button type="button" class="sample" data-sample="zh" data-testid="sample-zh" aria-label="播放普通话课堂示例">
+                  <span class="sample-badge zh" aria-hidden="true">普</span>
+                  <span class="sample-text"><strong>普通话课堂</strong><small>10.1s · 晓晓 · 普→英</small></span>
+                  <svg class="ico sample-play" aria-hidden="true"><use href="#i-play"/></svg>
+                </button>
+                <button type="button" class="sample" data-sample="en" data-testid="sample-en" aria-label="播放 English lecture 示例">
+                  <span class="sample-badge en" aria-hidden="true">EN</span>
+                  <span class="sample-text"><strong>English lecture</strong><small>11.9s · Aria · EN→中</small></span>
+                  <svg class="ico sample-play" aria-hidden="true"><use href="#i-play"/></svg>
+                </button>
+                <button type="button" class="sample" data-sample="mixed" data-testid="sample-mixed" aria-label="播放中英混说示例">
+                  <span class="sample-badge mixed" aria-hidden="true">混</span>
+                  <span class="sample-text"><strong>中英混说</strong><small>11.3s · 粤+术语 · 自动</small></span>
+                  <svg class="ico sample-play" aria-hidden="true"><use href="#i-play"/></svg>
+                </button>
+              </div>
+              <button type="button" class="upload-row" id="upload-btn" data-testid="upload-btn">
+                <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>
+                <span class="upload-label" id="upload-label">上传本地音频</span>
+                <small id="upload-meta">mp3 / wav / m4a · ≤25MB</small>
+              </button>
+            </section>
+
+            <section class="c-sec c-sec-metrics" aria-labelledby="h-latency">
+              <div class="c-head"><span class="c-idx">05</span><h2 class="c-title" id="h-latency">延迟仪表</h2><span class="c-en">LATENCY</span><span class="c-note">最近 · 平均</span></div>
+              <div class="metrics" id="metrics">
+                <div class="metric" data-metric="asr"><span class="m-label">ASR</span><span class="m-now" data-now>—</span><span class="m-avg" data-avg>均 —</span><i class="m-bar" aria-hidden="true"><b data-bar></b></i></div>
+                <div class="metric" data-metric="mt"><span class="m-label">翻译</span><span class="m-now" data-now>—</span><span class="m-avg" data-avg>均 —</span><i class="m-bar" aria-hidden="true"><b data-bar></b></i></div>
+                <div class="metric" data-metric="tts"><span class="m-label">TTS</span><span class="m-now" data-now>—</span><span class="m-avg" data-avg>均 —</span><i class="m-bar" aria-hidden="true"><b data-bar></b></i></div>
+                <div class="metric" data-metric="e2e"><span class="m-label">端到端</span><span class="m-now" data-now>—</span><span class="m-avg" data-avg>均 —</span><i class="m-bar" aria-hidden="true"><b data-bar></b></i></div>
+              </div>
+              <div class="listen-state" id="listen-state">
+                <span class="state-dot" id="state-dot" aria-hidden="true"></span>
+                <span class="state-text" id="state-text" data-testid="listen-status">待机 · 点击麦克风开始</span>
+                <span class="state-vad" id="state-vad" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+            </section>
+
+            <p class="privacy-note"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span>语音在本机识别，音频不离开设备；翻译/朗读文本会发送到在线服务（MyMemory / edge-tts）；会话仅保存在本机浏览器。</span></p>
+          </div>
+        </aside>
+
+        <!-- 右：字幕流 -->
+        <section class="feed-wrap glass" aria-label="同传字幕流">
+          <header class="feed-head">
+            <div class="feed-title">
+              <span class="feed-live-dot" id="feed-live-dot" aria-hidden="true"></span>
+              <h2 class="feed-h">同传字幕</h2>
+              <span class="feed-sub">LIVE CAPTIONS</span>
+            </div>
+            <div class="feed-tools">
+              <span class="feed-count" id="feed-count" aria-live="off">0 句</span>
+              <button type="button" class="tool-btn" id="export-btn" data-testid="export-btn" title="导出双语课堂笔记（Markdown）">
+                <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>导出笔记</span>
+              </button>
+              <button type="button" class="tool-btn tool-btn-danger" id="clear-btn" data-testid="clear-btn" title="清空本次会话">
+                <svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg><span>清空</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="offline-banner" id="offline-banner" role="alert" hidden>
+            <div class="offline-icon" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></div>
+            <div class="offline-copy">
+              <strong>本地引擎未启动</strong>
+              <p>字幕与拍照翻译需要本机引擎。请在项目目录打开终端运行下面的命令，随后点击「重新检测」。</p>
+              <div class="offline-cmd"><code>python app.py</code><button type="button" class="copy-cmd" id="offline-copy" aria-label="复制启动命令"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+              <p class="offline-note">启动后地址为 <code>http://127.0.0.1:8000/</code>；本页会自动重连，无需刷新。演示期间想先看看界面？可点下方示例了解流程。</p>
+            </div>
+            <button type="button" class="btn btn-ghost offline-retry" id="offline-retry"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重新检测</button>
+          </div>
+
+          <div class="feed-scroll" id="feed-scroll" tabindex="0" aria-label="字幕流，可上下滚动">
+            <ol class="feed" id="caption-feed" data-testid="caption-feed" role="log" aria-live="polite" aria-relevant="additions text" aria-label="字幕列表"></ol>
+
+            <div class="feed-empty" id="feed-empty">
+              <div class="empty-art" aria-hidden="true">
+                <div class="echo-rings"><i></i><i></i><i></i><span class="echo-core"></span></div>
+                <span class="float-badge fb-yue">粤</span>
+                <span class="float-badge fb-zh">普</span>
+                <span class="float-badge fb-en">EN</span>
+              </div>
+              <p class="empty-kicker"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>ECHOWAY · 一路同声</p>
+              <h1 class="empty-title">让每一句话，<em>都被听懂。</em></h1>
+              <p class="empty-sub">粤语、普通话、English 实时互译，字幕同步上课堂大屏；课堂、讲座与面对面交流，都不再被语言挡住。</p>
+              <ol class="empty-steps">
+                <li><span class="step-n">1</span><span class="step-body"><strong>选好语言</strong><small>听到的语言 · 你的收听语言</small></span></li>
+                <li><span class="step-n">2</span><span class="step-body"><strong>开始说话</strong><small>点麦克风、按住空格，或播放示例</small></span></li>
+                <li><span class="step-n">3</span><span class="step-body"><strong>看字幕 / 上大屏</strong><small>逐句译文与朗读，一键导出笔记</small></span></li>
+              </ol>
+              <div class="empty-actions">
+                <button type="button" class="btn btn-primary" id="empty-start"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg>开始聆听</button>
+                <button type="button" class="btn btn-ghost" id="empty-sample"><span class="mini-badge yue" aria-hidden="true">粤</span>试试粤语课堂示例</button>
+              </div>
+              <p class="empty-foot"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>本地识别 · 音频不离开设备</p>
+            </div>
+
+            <div class="feed-pending" id="feed-pending" data-testid="feed-pending" hidden></div>
+            <div class="feed-tail" id="feed-tail" aria-hidden="true"></div>
+          </div>
+
+          <button type="button" class="jump-latest" id="jump-latest" hidden>
+            <svg class="ico" aria-hidden="true"><use href="#i-arrow-up"/></svg><span>回到最新</span>
+          </button>
+        </section>
+      </section>
+
+      <!-- ======================= 拍照翻译 ======================= -->
+      <section class="view view-photo" id="panel-photo" role="tabpanel" aria-labelledby="tab-photo" data-view="photo" hidden>
+        <div class="photo-grid">
+          <section class="photo-left glass" aria-label="图片上传与预览">
+            <header class="panel-head">
+              <div>
+                <h1 class="panel-title">拍照翻译</h1>
+                <p class="panel-sub">拍下菜单、告示或课件截图，本机 OCR 逐行识别并翻译；原图与文字都留在本机。</p>
+              </div>
+              <div class="photo-lang-pill" id="photo-lang-pill" title="朗读语言跟随「我的收听语言」">
+                <svg class="ico" aria-hidden="true"><use href="#i-headphones"/></svg>
+                <span class="pl-label">朗读</span>
+                <span class="pl-chips" role="group" aria-label="拍照翻译的译文与朗读语言（同步我的收听语言）">
+                  <button type="button" class="pl-chip" data-photo-lang="yue" aria-pressed="false" title="粤语朗读">粤</button>
+                  <button type="button" class="pl-chip" data-photo-lang="zh" aria-pressed="true" title="普通话朗读">普</button>
+                  <button type="button" class="pl-chip" data-photo-lang="en" aria-pressed="false" title="English 朗读">EN</button>
+                </span>
+                <span id="photo-lang-text" class="sr-only">朗读 · 普通话</span>
+              </div>
+            </header>
+
+            <div class="photo-drop" id="photo-drop" data-state="idle">
+              <div class="drop-idle" id="drop-idle">
+                <div class="drop-art" aria-hidden="true">
+                  <div class="drop-photo-back"></div>
+                  <div class="drop-photo-front"><svg class="ico"><use href="#i-image"/></svg></div>
+                  <span class="drop-spark s1">✦</span><span class="drop-spark s2">✦</span>
+                </div>
+                <p class="drop-title">把图片拖到这里，或点击上传</p>
+                <p class="drop-sub">支持 PNG / JPG / WebP，单张不超过 12 MB · 选图后自动识别并翻译</p>
+                <button type="button" class="btn btn-primary" id="photo-pick-btn"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>选择图片</button>
+                <div class="drop-or"><span>或试试示例</span></div>
+                <div class="drop-samples">
+                  <button type="button" class="photo-sample" data-photo-sample="menu" data-testid="photo-sample-menu">
+                    <span class="ps-thumb"><img src="./samples/menu_zh.png" alt="" loading="lazy"/></span>
+                    <span class="ps-text"><strong>茶餐厅菜单</strong><small>中文 → English · 8 道菜</small></span>
+                    <svg class="ico ps-go" aria-hidden="true"><use href="#i-chevron"/></svg>
+                  </button>
+                  <button type="button" class="photo-sample" data-photo-sample="notice" data-testid="photo-sample-notice">
+                    <span class="ps-thumb"><img src="./samples/notice_en.png" alt="" loading="lazy"/></span>
+                    <span class="ps-text"><strong>English notice</strong><small>English → 中文 · 活动告示</small></span>
+                    <svg class="ico ps-go" aria-hidden="true"><use href="#i-chevron"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="drop-preview" id="drop-preview" hidden>
+                <div class="preview-stage">
+                  <div class="preview-frame" id="preview-frame">
+                    <img id="photo-img" alt="待翻译图片预览"/>
+                    <div class="ocr-overlay" id="ocr-overlay" aria-hidden="true"></div>
+                    <div class="preview-loading" id="preview-loading" hidden>
+                      <span class="spinner" aria-hidden="true"></span><span id="preview-loading-text">本机 OCR 识别中…</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="preview-bar">
+                  <span class="preview-name" id="photo-filename">—</span>
+                  <span class="preview-dims" id="photo-dims"></span>
+                  <button type="button" class="tool-btn" id="photo-reset-btn" data-testid="photo-reset" title="返回示例列表，重新选一张图"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg><span>返回示例</span></button>
+                  <button type="button" class="tool-btn" id="photo-change-btn"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg><span>换一张</span></button>
+                </div>
+              </div>
+            </div>
+
+            <p class="photo-hint"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span>图片只在本机做 OCR；识别出的文字会按行发送到在线翻译与朗读服务（MyMemory / edge-tts）；原图不会上传云端。</span></p>
+          </section>
+
+          <section class="photo-right glass" aria-label="识别与译文">
+            <header class="panel-head">
+              <div>
+                <h2 class="panel-title">识别与译文</h2>
+                <p class="panel-sub" id="photo-result-sub">等待上传图片…</p>
+              </div>
+              <div class="photo-actions">
+                <button type="button" class="btn btn-ghost btn-speak-all" id="photo-speak-all" data-testid="photo-speak-all" disabled>
+                  <svg class="ico" aria-hidden="true"><use href="#i-volume"/></svg><span id="photo-speak-label">朗读全部</span>
+                </button>
+              </div>
+            </header>
+
+            <div class="photo-timings" id="photo-timings" hidden></div>
+
+            <div class="photo-results" id="photo-results">
+              <div class="photo-empty" id="photo-empty">
+                <div class="pe-art" aria-hidden="true">
+                  <span class="pe-line w1"></span><span class="pe-line w2"></span><span class="pe-line w3"></span>
+                  <span class="pe-tag">OCR</span>
+                </div>
+                <h3>选一张图片，逐行看懂它</h3>
+                <p>本机 OCR 会把图上的每一行文字框出来、认出来，再逐行翻译成你需要的语言；点击任意一行或坐标框即可朗读。</p>
+                <ul class="pe-list">
+                  <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>原图坐标框与结果行一一对应，悬停高亮</li>
+                  <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>菜单中文 → English；英文告示 → 中文</li>
+                  <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>支持逐行朗读与「朗读全部」</li>
+                </ul>
+                <button type="button" class="btn btn-ghost" id="photo-empty-sample"><span class="mini-badge zh" aria-hidden="true">普</span>先试一张茶餐厅菜单</button>
+              </div>
+
+              <div class="photo-loading" id="photo-loading" hidden>
+                <div class="pl-stage"><span class="spinner" aria-hidden="true"></span><span id="photo-loading-text">本机 OCR 识别文字中…</span><span class="pl-steps" id="photo-loading-steps"><i class="is-on">1</i><i>2</i><i>3</i></span></div>
+                <div class="pl-skel" aria-hidden="true">
+                  <div class="pl-row"><span class="sk sk-num"></span><div class="pl-lines"><span class="sk sk-w60"></span><span class="sk sk-w80"></span></div></div>
+                  <div class="pl-row"><span class="sk sk-num"></span><div class="pl-lines"><span class="sk sk-w70"></span><span class="sk sk-w50"></span></div></div>
+                  <div class="pl-row"><span class="sk sk-num"></span><div class="pl-lines"><span class="sk sk-w40"></span><span class="sk sk-w70"></span></div></div>
+                </div>
+              </div>
+
+              <div class="photo-error" id="photo-error" role="alert" hidden>
+                <div class="pe-err-icon" aria-hidden="true"><svg class="ico"><use href="#i-camera"/></svg></div>
+                <h3>这张图片没能识别成功</h3>
+                <p id="photo-error-msg">请稍后重试。</p>
+                <div class="photo-error-actions">
+                  <button type="button" class="btn btn-primary" id="photo-retry"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重试</button>
+                  <button type="button" class="btn btn-ghost" id="photo-error-pick">换一张图片</button>
+                </div>
+              </div>
+
+              <ol class="ocr-lines" id="ocr-lines" data-testid="ocr-lines" hidden aria-label="逐行识别与翻译结果"></ol>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ======================= 关于 ======================= -->
+      <section class="view view-about" id="panel-about" role="tabpanel" aria-labelledby="tab-about" data-view="about" hidden>
+        <div class="about-scroll" id="about-scroll">
+          <div class="about-inner">
+            <header class="about-hero">
+              <div class="about-hero-copy">
+                <p class="about-kicker"><span class="k-line"></span>ABOUT · 关于一路同声 EchoWay</p>
+                <h1 class="about-title">让每一种语言，<br/><em>都被听见，也被看见。</em></h1>
+                <p class="about-lead">在香港的课堂里，粤语、普通话和英语常常挤在同一句话里。EchoWay 是一个在本机运行的「三语同传 + 无障碍字幕」助手：把听到的、拍到的和说出的内容，变成可读、可听、可投屏的双语字幕——不把音频交给云端，也不让任何一位同学掉队。</p>
+              </div>
+              <div class="about-stats" aria-label="关键数字">
+                <div class="stat"><span class="stat-n">3</span><span class="stat-l">种模态<small>同传 · 面对面 · 拍照</small></span></div>
+                <div class="stat"><span class="stat-n">3</span><span class="stat-l">种语言<small>粤语 · 普通话 · English</small></span></div>
+                <div class="stat"><span class="stat-n">0</span><span class="stat-l">API Key<small>本机模型 · 一条命令</small></span></div>
+                <div class="stat"><span class="stat-n">10–19<small>s</small></span><span class="stat-l">单句端到端实测<small>目标 ≤3.5s · 未达</small></span></div>
+              </div>
+            </header>
+
+            <div class="about-grid">
+              <article class="about-card glass">
+                <div class="ac-head"><span class="c-idx">01</span><h2>为谁解决什么问题</h2><span class="ac-en">WHO</span></div>
+                <ul class="persona-list">
+                  <li>
+                    <span class="persona-icon coral"><svg class="ico" aria-hidden="true"><use href="#i-headphones"/></svg></span>
+                    <div><strong>内地来港学生 · 国际交换生</strong><p>粤语授课、中英混说跟不上？实时双语字幕 + 普通话 / English 朗读，课后一键导出课堂笔记。</p></div>
+                  </li>
+                  <li>
+                    <span class="persona-icon mint"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg></span>
+                    <div><strong>听障与重听同学（DHH）</strong><p>课堂缺少实时字幕？大字幕、课堂大屏、可读屏播报、字号放大与高对比，一个都不少。</p></div>
+                  </li>
+                  <li>
+                    <span class="persona-icon amber"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>
+                    <div><strong>来港旅客 · 新来港人士 · 跨境就医者</strong><p>菜单、告示、单据看不懂？拍一张逐行翻译并朗读；面对面按住说话就能互译。</p></div>
+                  </li>
+                </ul>
+              </article>
+
+              <article class="about-card glass ac-wide">
+                <div class="ac-head"><span class="c-idx">02</span><h2>三种模态，共用一条管线</h2><span class="ac-en">HOW IT FLOWS</span></div>
+<div class="flow" role="img" aria-label="管线示意：声音与图片经本机识别（Whisper ASR / PP-OCR），再经在线翻译，最后由 edge-tts 朗读或输出字幕、大屏、笔记">
+                  <div class="flow-src">
+                    <div class="flow-node src"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span>麦克风 · 示例 · 上传</span><small>实时同传 / 按住说话</small></div>
+                    <div class="flow-node src"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg><span>拍照 / 拖入图片</span><small>菜单 · 告示 · 课件</small></div>
+                  </div>
+                  <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                  <div class="flow-node core"><span class="fn-step">本机感知</span><strong>Whisper ASR</strong><strong>PP-OCR</strong><small>音频与图片不离开设备</small></div>
+                  <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+<div class="flow-node core"><span class="fn-step">在线翻译</span><strong>MyMemory</strong><strong>本地 NMT（可选）</strong><small>默认关闭 · 同语系直通</small></div>
+                  <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                  <div class="flow-node core"><span class="fn-step">神经语音</span><strong>edge-tts</strong><strong>7 个音色</strong><small>粤 / 普 / 英 · 语速可调</small></div>
+                  <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                  <div class="flow-out">
+                    <span class="flow-node out"><svg class="ico" aria-hidden="true"><use href="#i-message"/></svg>字幕流</span>
+                    <span class="flow-node out"><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg>课堂大屏</span>
+                    <span class="flow-node out"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>拍照结果</span>
+                    <span class="flow-node out"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Markdown 笔记</span>
+                  </div>
+                </div>
+                <div class="modes">
+                  <div class="mode-card"><span class="mode-tag yue">实时同传</span><p>自动聆听靠能量 VAD 断句（静音 0.9s / 最长 7s），每段整句送 <code>/api/utterance</code>：识别 → 翻译 → 合成 → 字幕卡 + 朗读 + 可投大屏。</p></div>
+                  <div class="mode-card"><span class="mode-tag amber">面对面</span><p>按住麦克风或空格说话，松开即发送；同一管线产出对方语言的字幕与朗读，问路、点餐、就医都能用。</p></div>
+                  <div class="mode-card"><span class="mode-tag mint">拍照翻译</span><p>本机 PP-OCR 检测 + 识别每一行，逐行翻译并叠加坐标框；支持逐行 / 全部朗读，中文菜单与英文告示都能反着来。</p></div>
+                </div>
+              </article>
+
+              <article class="about-card glass">
+                <div class="ac-head"><span class="c-idx">03</span><h2>真实模型与数据</h2><span class="ac-en">STACK</span></div>
+                <dl class="stack-list">
+                  <div><dt><span class="stack-key">ASR</span>语音识别</dt><dd>faster-whisper <code>small</code> · 本机 CPU int8；粤 / 普 / 英自动检测，也支持指定语言。</dd></div>
+<div><dt><span class="stack-key">MT</span>机器翻译</dt><dd>MyMemory 在线翻译（中↔英）；失败时返回可读错误并保留原文，本地 NMT 为实验性回退、默认关闭；同语系直通不绕路。</dd></div>
+                  <div><dt><span class="stack-key">TTS</span>语音合成</dt><dd>edge-tts 神经语音：粤语 2 音色、普通话 2 音色、English 3 音色，语速 −20%～+20%。</dd></div>
+                  <div><dt><span class="stack-key">OCR</span>文字识别</dt><dd>RapidOCR（PP-OCR 检测 + 识别），本机 CPU 逐行输出文字与坐标框。</dd></div>
+                  <div><dt><span class="stack-key">DATA</span>示例素材</dt><dd>4 段真实 edge-tts 合成的课堂音频（粤 / 普 / 英 / 中英混说）+ 2 张 PIL 绘制的高清菜单与告示，全部随仓库提供。</dd></div>
+                  <div><dt><span class="stack-key">RUN</span>运行方式</dt><dd>FastAPI 单进程，<code>python app.py</code> 一条命令；启动时预热模型，无需任何 API Key。</dd></div>
+                </dl>
+              </article>
+
+              <article class="about-card glass">
+                <div class="ac-head"><span class="c-idx">04</span><h2>隐私与本地处理</h2><span class="ac-en">PRIVACY</span></div>
+                <ul class="privacy-list">
+                  <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg></span><div><strong>语音在本机识别</strong><p>麦克风音频只送进本机 Whisper，不离开这台电脑，也不落盘保存。</p></div></li>
+                  <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg></span><div><strong>图片在本机 OCR</strong><p>图片只在本机做 OCR；识别出的文字会按行发送到在线翻译与朗读服务（MyMemory / edge-tts）；原图不会上传云端。</p></div></li>
+                  <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg></span><div><strong>会话只留在这台浏览器</strong><p>字幕、设置存在 localStorage（最多 50 句），清空即删；无账号、无统计 SDK。</p></div></li>
+                  <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span><div><strong>降级不阻塞</strong><p>朗读失败只丢语音、翻译失败仍保留原文，字幕永远不会因为一个环节失败而消失。</p></div></li>
+                </ul>
+              </article>
+
+              <article class="about-card glass">
+                <div class="ac-head"><span class="c-idx">05</span><h2>键盘与快捷操作</h2><span class="ac-en">SHORTCUTS</span></div>
+                <table class="keys">
+                  <tbody>
+                    <tr><th scope="row"><kbd>Space</kbd><small>按住</small></th><td>说话，松开即发送（输入框 / 按钮聚焦、或自动聆听进行中时不触发）</td></tr>
+                    <tr><th scope="row"><kbd>M</kbd></th><td>静音 / 恢复自动朗读</td></tr>
+                    <tr><th scope="row"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></th><td>切换 实时同传 / 拍照翻译 / 关于</td></tr>
+                    <tr><th scope="row"><kbd>Esc</kbd></th><td>退出课堂大屏、关闭确认弹窗</td></tr>
+                    <tr><th scope="row"><kbd>A−</kbd><kbd>A+</kbd><small>顶栏按钮</small></th><td>缩小 / 放大字幕字号（作用于字幕卡与大屏）</td></tr>
+                    <tr><th scope="row"><kbd>Tab</kbd></th><td>依次聚焦：顶栏 → 控制台 → 字幕卡操作；均有清晰焦点环</td></tr>
+                  </tbody>
+                </table>
+                <p class="keys-note">大屏内移动鼠标会显示半透明控制条：退出、字号、暂停朗读；字幕与拍照朗读会随「我的收听语言」切换。开启「减少动态效果」时所有动画自动降级。</p>
+              </article>
+
+              <article class="about-card glass">
+                <div class="ac-head"><span class="c-idx">06</span><h2>延迟与设计取舍</h2><span class="ac-en">TRADEOFFS</span></div>
+                <div class="lat-grid">
+                  <div><span class="lat-k">ASR</span><span class="lat-v">≈5–9s</span><small>本机 Whisper small（10–12s 音频）</small></div>
+                  <div><span class="lat-k">MT</span><span class="lat-v">≈0.7–5.7s</span><small>MyMemory（常态约 1s）</small></div>
+                  <div><span class="lat-k">TTS</span><span class="lat-v">≈1.2–4s</span><small>edge-tts（长尾可达 6s）</small></div>
+                  <div><span class="lat-k">E2E</span><span class="lat-v">10–19s</span><small>单句实测（目标 ≤3.5s，未达）</small></div>
+                </div>
+                <ul class="tradeoff-list">
+                  <li><strong>整句识别，而非逐字流式。</strong>VAD 断句后整句送 Whisper，换来更稳的粤语识别与完整译文；代价是约 1.2–1.5 秒的断句等待。</li>
+                  <li><strong>本地优先。</strong>识别与 OCR 全在本机 CPU 完成，隐私可控、现场不依赖云端；代价是首次加载模型需数秒，已在启动时预热。</li>
+                  <li><strong>失败可降级。</strong>TTS / 翻译 / 网络任何一环失败，字幕与读取流程都不被打断，错误就地提示并可重试。</li>
+                  <li><strong>零构建、零 CDN。</strong>纯 HTML / CSS / ES Modules，系统字体 + 内联 SVG，断网也能打开界面，现场演示更稳。</li>
+                </ul>
+              </article>
+
+              <article class="about-card glass ac-team">
+                <div class="ac-head"><span class="c-idx">07</span><h2>队伍「一路」· 赛道四</h2><span class="ac-en">TEAM</span></div>
+                <p class="team-lead">NexusHK 2027 · 赛道四 <strong>Voice &amp; Multimodal</strong>。四个人、一条管线：把「能听、能看、也能说」的三语同传做成每个人都能用的无障碍工具。</p>
+                <ul class="team-list">
+                  <li><span class="avatar a1">叶</span><span><strong>叶佳宇</strong><small>队长 · 产品 / 架构</small></span></li>
+                  <li><span class="avatar a2">杨</span><span><strong>杨志翔</strong><small>UX / 测试 / 路演</small></span></li>
+                  <li><span class="avatar a3">陈</span><span><strong>陈家泰</strong><small>场景脚本 / 语料</small></span></li>
+                  <li><span class="avatar a4">郭</span><span><strong>郭弘翔</strong><small>素材 / 部署联调</small></span></li>
+                </ul>
+                <p class="team-quote">「一路同声 EchoWay — 让每一种语言，都被听见，也被看见。香港见。」</p>
+                <p class="keys-note">开源与复现：本项目零构建、无外部 CDN，源码与一键启动说明见仓库 README（GitHub 开源）；模型、数据与许可细节以仓库文档为准。</p>
+                <div class="team-actions">
+                  <button type="button" class="btn btn-primary" data-goto="live"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg>回到实时同传</button>
+                  <button type="button" class="btn btn-ghost" data-goto="photo"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>试试拍照翻译</button>
+                </div>
+              </article>
+            </div>
+
+            <footer class="about-foot"><span>一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕</span><span>本页识别、翻译、朗读与 OCR 均为真实模型调用 · 无写死结果</span></footer>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ======================= 课堂大屏 overlay ======================= -->
+  <div class="bigscreen" id="bigscreen" data-testid="bigscreen" role="dialog" aria-modal="true" aria-label="课堂大屏" hidden>
+    <div class="bs-bg" aria-hidden="true"></div>
+    <header class="bs-top">
+      <div class="bs-brand">
+        <img src="./assets/logo.svg" width="44" height="44" alt=""/>
+        <span class="bs-brand-text"><strong>一路同声 <i>EchoWay</i></strong><small>课堂大屏 · LIVE CAPTIONS</small></span>
+      </div>
+      <div class="bs-live" id="bs-live"><span class="live-dot" aria-hidden="true"></span><span class="bs-live-word">LIVE</span><span class="bs-live-sub" id="bs-live-sub">待机</span></div>
+      <div class="bs-esc"><kbd>Esc</kbd><span>退出大屏</span></div>
+    </header>
+
+    <div class="bs-stage">
+      <div class="bs-empty" id="bs-empty">
+        <div class="echo-rings bs-echo" aria-hidden="true"><i></i><i></i><i></i><span class="echo-core"></span></div>
+        <h2>等待第一句话</h2>
+        <p>在「实时同传」开始聆听或播放示例，字幕会实时投到这里。</p>
+        <span class="bs-empty-hint">课堂大屏 · 最后一排也看得清</span>
+      </div>
+      <div class="bs-content" id="bs-content" hidden>
+        <ol class="bs-prev" id="bs-prev" aria-hidden="true"></ol>
+        <div class="bs-current" id="bs-current">
+          <div class="bs-meta">
+            <span class="lang-badge" id="bs-badge">粤</span>
+            <span class="bs-meta-text" id="bs-meta-text">粤语</span>
+            <span class="bs-meta-dot" aria-hidden="true">·</span>
+            <span class="bs-clock" id="bs-clock"></span>
+            <span class="bs-tts-state" id="bs-tts-state"></span>
+          </div>
+          <p class="bs-src" id="bs-src" lang="zh"></p>
+          <div class="bs-trans" id="bs-trans">
+            <span class="bs-trans-label" id="bs-trans-label">English</span>
+            <p class="bs-tr" id="bs-tr" lang="en"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bs-controls" id="bs-controls">
+      <button type="button" class="bs-btn bs-exit" id="bs-exit" data-testid="bigscreen-exit"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg><span>退出大屏</span></button>
+      <div class="bs-ctrl-group" role="group" aria-label="大屏字号">
+        <button type="button" class="bs-btn" id="bs-font-minus" aria-label="缩小大屏字号">A−</button>
+        <span class="bs-font-val" id="bs-font-val">100%</span>
+        <button type="button" class="bs-btn" id="bs-font-plus" aria-label="放大大屏字号">A+</button>
+      </div>
+      <button type="button" class="bs-btn" id="bs-pause" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg><span id="bs-pause-label">暂停朗读</span></button>
+    </div>
+    <div class="bs-foot" aria-hidden="true"><span class="bs-foot-brand">一路同声 EchoWay</span><span>粤 · 普 · 英 实时同传与无障碍字幕</span></div>
+    <div class="sr-only" id="bs-announcer" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <!-- ======================= 清空确认弹窗 ======================= -->
+  <div class="modal" id="clear-modal" role="dialog" aria-modal="true" aria-labelledby="clear-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card glass" role="document">
+      <div class="modal-icon" aria-hidden="true"><svg class="ico"><use href="#i-trash"/></svg></div>
+      <h2 id="clear-title" class="modal-title">清空本次会话？</h2>
+      <p class="modal-desc">将同时清除屏幕上与<b>本机浏览器</b>里保存的全部字幕、延迟统计和恢复记录，此操作无法撤销。你的语言、音色与无障碍设置会保留。</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="clear-cancel" data-testid="clear-cancel">先留着</button>
+        <button type="button" class="btn btn-danger" id="clear-confirm" data-testid="clear-confirm"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg>清空会话</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示与读屏播报 -->
+  <div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+  <div class="sr-only" id="sr-announcer" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 隐藏的文件选择器 -->
+  <input type="file" id="audio-input" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" hidden/>
+  <input type="file" id="photo-input" data-testid="photo-input" accept="image/png,image/jpeg,image/webp" hidden/>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

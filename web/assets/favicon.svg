@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="ew-bg" cx="30%" cy="25%" r="90%">
+      <stop offset="0" stop-color="#1A2A44"/>
+      <stop offset="1" stop-color="#0B1220"/>
+    </radialGradient>
+    <linearGradient id="ew-dot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF8A5C"/>
+      <stop offset="1" stop-color="#FFC857"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#ew-bg)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M38 13 A27 27 0 0 1 38 51" stroke="#3DDC97" stroke-width="5"/>
+    <path d="M32.5 19.5 A18.5 18.5 0 0 1 32.5 44.5" stroke="#FFC857" stroke-width="5"/>
+    <path d="M27 26 A10.5 10.5 0 0 1 27 38" stroke="#FF6B4A" stroke-width="5"/>
+  </g>
+  <circle cx="16.5" cy="32" r="4.6" fill="url(#ew-dot)"/>
+</svg>
