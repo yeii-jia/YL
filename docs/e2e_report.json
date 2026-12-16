@@ -1,0 +1,161 @@
+{
+  "time": "2026-12-16 14:31:08",
+  "base_url": "http://127.0.0.1:8000",
+  "passed": 25,
+  "total": 25,
+  "checks": [
+    {
+      "id": "A3",
+      "name": "engine-status 变为 ready",
+      "ok": true,
+      "detail": "本地引擎 · 就绪"
+    },
+    {
+      "id": "A1",
+      "name": "三视图 tab 存在",
+      "ok": true,
+      "detail": "tab-live/tab-photo/tab-about"
+    },
+    {
+      "id": "B0",
+      "name": "粤语示例按钮存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "B1",
+      "name": "粤语示例 → 中文原文 + 英文译文字幕",
+      "ok": true,
+      "detail": "11.9s; count=1 text=\"yone. Welcome to today's AI class. Today, we will explore together how to use speech and images to help everyone overcome language barriers.\\nASR 9.3s\\n·\\nMT 缓存\\n·\\nTTS 2.2s\\n·\\n端到端 11.6s\""
+    },
+    {
+      "id": "B7",
+      "name": "localStorage 写入会话历史",
+      "ok": true,
+      "detail": "localStorage bytes=1311"
+    },
+    {
+      "id": "B2",
+      "name": "English 示例 → 英文原文 + 中文译文",
+      "ok": true,
+      "detail": "count=2 text='l explore how voice and vision models can help students follow a multilingual class.\\n\\n中文\\n大家好，早上好！欢迎参加今天的研讨会。在本节课中，我们将探讨语音和视觉模型如何帮助学生跟上多语种课堂的进度。\\nASR 7.7s\\n·\\nMT 缓存\\n·\\nTTS 缓存\\n·\\n端到端 7.7s'"
+    },
+    {
+      "id": "B4",
+      "name": "自动/按住说话模式可切换",
+      "ok": true,
+      "detail": "ptt pressed=true"
+    },
+    {
+      "id": "B3",
+      "name": "音色与语速控件存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "B6",
+      "name": "延迟仪表显示耗时",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "D1",
+      "name": "大屏模式展示字幕",
+      "ok": true,
+      "detail": "visible=True text='一路同声 EchoWay\\n课堂大屏 · LIVE CAPTIONS\\nLIVE\\n最新一句\\nEsc\\n退出大屏\\n粤\\n各位同学早晨,欢迎来到今天的 AI 课堂。今天我们'"
+    },
+    {
+      "id": "D1b",
+      "name": "Esc/关闭按钮可退出大屏",
+      "ok": true,
+      "detail": "still_open=False"
+    },
+    {
+      "id": "D2a",
+      "name": "字号 + 增大字幕字号",
+      "ok": true,
+      "detail": "17.92px -> 20.16px"
+    },
+    {
+      "id": "D2b",
+      "name": "高对比模式切换生效",
+      "ok": true,
+      "detail": "'||default' -> 'high-contrast|high-contrast|high-contrast'"
+    },
+    {
+      "id": "D3",
+      "name": "字幕区 aria-live/role",
+      "ok": true,
+      "detail": "aria-live=polite role=log"
+    },
+    {
+      "id": "C0",
+      "name": "拍照翻译示例按钮存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "C1",
+      "name": "中文菜单示例：OCR ≥4 行 + 英文译文",
+      "ok": true,
+      "detail": "3.0s; lines=13 text='N\\nSoup of the Day $15\\n12\\n\\n热饮·冻饮·外卖自取\\n\\nEN\\nHot Drinks • Cold Drinks • Takeout Pick-up\\n13\\n\\n货币单位：港币HKD\\n\\nEN\\nCurrency Unit: Hong Kong Dollar (HKD)'"
+    },
+    {
+      "id": "C2",
+      "name": "英文告示示例：旧结果清空 + 中文译文",
+      "ok": true,
+      "detail": "lines=6 text=' curiosity.\\n\\n中文\\n面向所有学生。请携带笔记本电脑，并带着好奇心前来。\\n06\\n\\nEchoWay · Voice & Multimodal Track · Light refreshments provided\\n\\n中文\\nEchoWay · 语音与多模态赛道 · 提供茶点'; stale_old=False"
+    },
+    {
+      "id": "C3",
+      "name": "「朗读全部」按钮存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "C4",
+      "name": "上传图片入口存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "E1",
+      "name": "导出笔记触发下载且内容非空",
+      "ok": true,
+      "detail": "name=echoway-captions.txt bytes=846 head='# 一路同声 EchoWay · 同传笔记\\n\\n- 导出时间：2026-12-16 14:31:01\\n- 记录句数：2 句\\n- 我的收听语言：普通话（普通话 · '"
+    },
+    {
+      "id": "E2",
+      "name": "清空按钮清空字幕",
+      "ok": true,
+      "detail": "cards 2->0; text_len 574->0"
+    },
+    {
+      "id": "G1",
+      "name": "关于页含项目说明/模型/隐私/GitHub",
+      "ok": true,
+      "detail": "len=2703"
+    },
+    {
+      "id": "D5",
+      "name": "移动端 390×844 无横向溢出",
+      "ok": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "id": "F4",
+      "name": "无未捕获页面异常",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "id": "F4b",
+      "name": "E2E 期间无 5xx 响应",
+      "ok": true,
+      "detail": "none"
+    }
+  ],
+  "notes": [
+    "latency_caption=11.93s"
+  ]
+}

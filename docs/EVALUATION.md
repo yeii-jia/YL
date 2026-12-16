@@ -1,0 +1,308 @@
+# 评测记录（EVALUATION）
+
+> EchoWay 一路同声 · v0.1.0 · 实测日期 **2026-12-16**（Asia/Shanghai）
+> 本文记录「真实调用、无写死结果」的评测数据：自动化冒烟 `server/smoke_test.py`（48 项）+ 分模块基准 + 延迟对照。
+> 选型背景、候选模型取舍与未评估项见 [`FEASIBILITY.md`](FEASIBILITY.md)。原始日志与基准 JSON 在 `_research/`（gitignore，不入库），可复现命令见文末。
+
+## 1. 测试环境
+
+| 项 | 值 |
+|---|---|
+| 机器 | AMD Ryzen 7 7735H（8C/16T，Radeon 核显，**无 GPU/CUDA**）· 15.2 GB RAM |
+| 系统 | Windows 11 家庭版 中文版（10.0.26300）· PowerShell |
+| Python | 3.12.10 |
+| 服务 | v0.1.0 · `python app.py` · `127.0.0.1:8000` · 单进程 |
+| 默认模型/引擎 | faster-whisper **small**（CPU int8，8 线程，VAD，beam 5）；MyMemory（本地 MT 关闭）；edge-tts 7.4.2；RapidOCR 1.4.4（onnxruntime CPU） |
+| 关键依赖版本 | fastapi 0.140.9、uvicorn 0.51.0、python-multipart 0.0.34、faster-whisper 1.2.1（ctranslate2 4.9.3 / av 16.1.0）、edge-tts 7.4.2、rapidocr-onnxruntime 1.4.4、onnxruntime 1.32.0、opencv-python 4.13.0.92、numpy 2.4.6、pillow 11.3.0、requests 2.34.2、opencc-python-reimplemented 0.1.7、imageio-ffmpeg 0.6.0 |
+| 启动耗时 | 服务可访问约 3s；ASR 就绪 +6.5s（`load_ms=6533`）；RapidOCR 初始化 1047ms |
+| 网络 | huggingface.co 不通 → 自动 `HF_ENDPOINT=https://hf-mirror.com`；MyMemory、edge-tts 可达；Google 翻译不可用；无任何 API Key |
+
+## 2. 自动化冒烟：48/48 通过
+
+- 命令：先 `python app.py`（8000 端口），另开终端 `python server/smoke_test.py`；脚本只通过 HTTP 调用运行中的服务，校验返回内容/关键字/错误码/响应头，**不读取服务内部状态**。
+- 最终运行：2026-12-16 09:24:36–09:26:08，整机空闲（无并发下载/录制），**48/48 通过**；09:42:13–09:44:10 复跑 **48/48 通过**；**14:27:57–14:29:12 在「图片朗读改按收听语言」的最终代码上再跑 48/48 通过**（health 2/2、static 4/4、asr 6/6、translate 8/8、tts 5/5、utterance 4/4、image 4/4、errors 15/15；`load_ms=5018`、`ocr load_ms=1480`、`provider=mymemory/local=False`、voices=7；image 用例 `menu_zh=en→en/Aria 读英文译文、yue→yue/WanLung 读中文原文`），日志 `_research/smoke_final.log`。
+- 开发过程中的失败项均为**测试断言问题**，已修正并保留说明：① TTS 魔数断言按 `ff fb` 写，而 edge-tts 输出 MPEG-2 Layer III（`ff f3` 帧头 / 部分带 `ID3`），服务返回的 200 + 音频字节本来正常 → 断言改为 `ID3` 或 `ff f3/fb/f2/f0`；② `GET /api/asr` 原先被根挂载 StaticFiles 吞掉返回 404，已加 API 兜底路由返回 405 JSON（`method_not_allowed` + `Allow: POST`）；③ 图片 TTS 语义与断言不一致 → 统一为「按我的收听语言朗读」（见 §5 语义确认）。
+
+| 分组 | 项数 | 通过 | 平均耗时 | 说明 |
+|---|---|---|---|---|
+| health | 2 | 2 | 22 ms | `/api/health` 秒回（<500ms），字段齐全 |
+| static | 4 | 4 | 33 ms | `/`（web 首页）、`/samples/...` 音频与图片、静态资源 |
+| asr | 6 | 6 | 4573 ms | 4 段示例（yue/zh/en/mixed）+ en auto + 静音空文本 |
+| translate | 8 | 8 | 1256 ms | zh→en 长句/短句、en→zh、auto、同语系 passthrough、多 target、缓存 |
+| tts | 5 | 5 | 1373 ms | 4 个音色（默认 + 指定）+ 缓存命中 |
+| utterance | 4 | 4 | 7263 ms | 粤→en、英→zh、粤→yue（读原文）、zh→off（仅字幕） |
+| image | 4 | 4 | 6064 ms | 菜单（含 TTS + 音色纠偏）、告示（含 TTS）、告示仅 OCR+翻译、坏图 400 |
+| errors | 15 | 15 | 9 ms | 参数/上限/404/405/CORS 等契约错误 |
+| **合计** | **48** | **48** | — | 无 5xx；无写死结果 |
+
+**health 实测**（`GET /api/health`，22ms）：
+`status=ok, name=EchoWay, version=0.1.0, asr={engine:faster-whisper, model:small, device:cpu, compute_type:int8, ready:true, load_ms:6533}, translate={provider:mymemory, fallback:null, ready:true, local:{enabled:false, mode:"off"}, provider_order:["mymemory"]}, tts={provider:edge-tts, ready:true}, ocr={engine:rapidocr, ready:true}, voices:7 个, limits:{max_audio_mb:25, max_image_mb:12, max_text_chars:1000}`。
+
+## 3. ASR 评测（faster-whisper small，CPU int8）
+
+### 3.1 服务内实测（`_research/smoke.log`，与基准脚本的差异见 §3.4）
+
+| 用例 | 音频 | 请求 language | 检测(概率) | 返回 language | asr_ms | RTF | 识别文本（真实输出，已校验收到的关键字） | 判定 |
+|---|---|---|---|---|---|---|---|---|
+| 粤语课堂 | `lecture_yue.mp3` 12.19s | yue | zh(1.00) | **yue**（契约：请求 yue 检测中文） | 5392 | 0.44 | 「各位同学早晨,欢迎来到今天的 AI 课堂。今天我们会一起研究,怎样用语音和图像,帮大家跨越语言的障碍。」 | ✅ 关键词 课堂/语音/语言；语义完整、简体；「嚟到」→「来到」属书面化 |
+| 普通话课堂 | `lecture_zh.mp3` 10.08s | zh | zh(1.00) | zh | 4715 | 0.47 | 「大家好,欢迎来到今天的课堂,接下来我们会一起学习如何用人工智能帮助同学们跨越语言的障碍。」 | ✅ 全对（课堂/语言/人工智能） |
+| 英文 workshop | `lecture_en.mp3` 11.95s | en | en(1.00) | en | 3362 | 0.28 | "Good morning everyone and welcome to today's workshop. In this session, we will explore how voice and vision models can help students follow a multilingual class." | ✅ 全对；显式 en 不打语言检测，最快 |
+| 粤英混说 | `lecture_mixed.mp3` 11.28s | auto | zh(0.993) | zh | 6250 | 0.55 | 「今日我地会讲下 Large Language Model 嘅应用同埋点样做 Real-Time Translation帮同学更轻重感跟上课堂…」 | ✅ 术语保留（large language model / real-time translation）；⚠️ 「更轻松」→「更轻重感」 |
+| 英文 auto | `lecture_en.mp3` 11.95s | auto | en(0.995) | en | 5388 | 0.45 | 同上英文 | ✅（auto 多一次检测，比显式 en 慢约 2s） |
+| 静音 | 2s 全零 wav | auto | en(0.37) | en | 2271 | — | `""`（空文本） | ✅ 不产生幻觉；前端忽略空文本 |
+
+**语言识别**：粤语/混说稳定判为 `zh`（0.99+），英文 `en`（0.99+）；`auto` 下无 `yue` 检测（模型无粤语 token，见 §3.3）。`language` 请求值 `yue` 时返回 `yue`（实测 1.00）；`zh`/`en` 原样；未知值 → 400 `invalid_language`。
+
+### 3.2 识别质量（对照文字稿）
+
+| 参考 | small 输出 | 评价 |
+|---|---|---|
+| 各位同学早晨，欢迎嚟到今日嘅 AI 课堂。今日我哋会一齐研究，点样用语音同图像，帮大家跨越语言嘅障碍。 | 各位同学早晨,欢迎来到今天的 AI 课堂。今天我们会一起研究,怎样用语音和图像,帮大家跨越语言的障碍。 | 语义 100% 保留；粤语口语被规范为书面中文；`嚟/嘅/哋` 多被替换，属 Whisper 多语种模型的正常行为；标点为半角逗号 + 句号 |
+| 大家好，欢迎来到今天的课堂。接下来我们会一起学习，如何用人工智能帮助同学们跨越语言的障碍。 | 大家好,欢迎来到今天的课堂,接下来我们会一起学习如何用人工智能帮助同学们跨越语言的障碍。 | 内容全对，标点略简化 |
+| Good morning everyone, and welcome to today's workshop. In this session, we will explore how voice and vision models can help students follow a multilingual class. | Good morning everyone and welcome to today's workshop. In this session, we will explore how voice and vision models can help students follow a multilingual class. | 全对（仅逗号省略） |
+| 今日我哋会讲下 large language model 嘅应用，同埋点样做 real-time translation，帮同学更轻松咁跟上课堂。希望大家会钟意。 | 今日我地会讲下 Large Language Model 嘅应用同埋点样做 Real-Time Translation帮同学更轻重感跟上课堂…（smoke 截断显示） | 英文术语大小写规范化、保留粤语骨架；「更轻松」误为「更轻重感」，句末「希望大家会钟意」在 smoke 预览中未显示（完整文本见 `_research/bench_asr_small_vad.json` 第 5 行，含「希望大家會鍾意」） |
+
+**`base` 对照**（详见 `FEASIBILITY.md §3.4`）：`base` 快 2–3 倍（1.5–3.0s，RTF 0.12–0.25），但粤语「早晨」→「組織」、混说 `large`→「哈拉斯」、中文无标点、英文缺标点空格；仅作为 `ECHOWAY_ASR_MODEL=base` 的轻量选项，不默认。
+
+### 3.3 重要坑：**不支持强制 `yue` 标签**
+
+| 请求 | 模型 | 实测 | 结论 |
+|---|---|---|---|
+| `yue` | small | 12s 粤语音频花 **14.5–49.6s**（取决于 CPU 并发），输出 `""` | 禁用：映射为 `zh` 解码 |
+| `yue` | base | 花 **27.9–49.0s**，输出 448 token 英文复读（"University University…" / "So So So…" / "The Future Future…"） | 禁用：映射为 `zh` 解码 |
+| `auto` / `zh` | small | 3.4–8.8s，输出正确中文 | ✅ 采用 |
+
+因此：**请求 `language=yue` 时服务以 `zh` 解码**（small/base/medium 没有粤语 token），返回再把 `language` 标为 `yue`；仅当模型为 `large-v3` 系列才真正传 `yue`（`ECHOWAY_ASR_YUE_TOKEN=auto`；可 `=1` 强制，不建议）。`auto` 下不会自动检测为 `yue`；前端若需要「粤语」标记，应显式传 `language=yue`。这条限制已写入 `FEASIBILITY.md §3.5` 与 README 已知限制。
+
+### 3.4 耗时口径（RTF 0.28–0.85 的由来）
+
+| 测量 | 配置 | 样本 | asr_ms | RTF |
+|---|---|---|---|---|
+| 服务内（smoke，整机空闲） | `cpu_threads=8`，显式语言，VAD | 10–12s 四段 | 3362–6250 | 0.28–0.55 |
+| 服务内（同传/图片链路） | 同上，含 `auto` | 粤语 12.19s auto→zh | 5328–6036 | 0.44–0.50 |
+| 基准脚本首轮（`_research/bench_asr_small_vad.json`） | `cpu_threads=0`（自动 16 线程），VAD，无提示词，与其它任务并发 | 10–12s 四段 auto | 7915–8800 | 0.66–0.85 |
+| 基准脚本（强制 `zh`，auto/zh） | 同上 | 10–12s 四段 | 4715–6698 | 0.43–0.55 |
+| 基准脚本（`yue` 强制） | 同上 | — | 14488–49588 | 1.19–4.40（不可用） |
+
+**对外口径**：Whisper small int8 处理 10–12s 音频 **5–9s**（RTF 0.43–0.85，含自动语言检测/并发波动）；显式语言且空闲时低至 **3.4s**（RTF 0.28）。服务内基准（脚本）测得的 7.9–8.8s 来自「自动 16 线程 + 并发任务」时段，物理核 8 线程并不更慢。
+
+### 3.5 格式兼容性（实测）
+
+| 输入 | 解码 | 文本与 mp3 | 耗时（small，auto / zh） |
+|---|---|---|---|
+| MP3 44.1k 单声道 | PyAV 直接解码 | — | 8.80s / 5.18s（基准） |
+| WAV 16k 16-bit PCM | PyAV 直接解码 | 一致 | 8.04s / 6.70s（基准） |
+| **WebM/Opus 32kbps**（模拟浏览器 MediaRecorder） | **PyAV 直接解码成功** | 一致 | 9.09s / 5.50s（基准） |
+| 2s 静音 WAV | 正常 | `""` | 3.52s（基准）/ 2.27s（服务内） |
+| 非音频字节 | 解码失败 | — | 400 `invalid_audio` |
+
+**结论**：浏览器 MediaRecorder 的 webm/opus 无需转码、无需落盘，可直接送 faster-whisper。
+
+## 4. 翻译评测
+
+### 4.1 延迟（MyMemory，单次/批量）
+
+| 请求 | 字符数 | 耗时 | 备注 |
+|---|---|---|---|
+| en→zh "Good morning everyone…" | 48 | 674ms | 正常 |
+| zh→en「今天我们要学习如何使用人工智能…」 | 28 | 972ms | 正常 |
+| zh→en「茶餐厅 · 是日精选」 | 10 | 873ms | 正常 |
+| zh→en「菠萝油 $12」 | 7 | 860ms | 正常 |
+| zh→en「各位同学早晨，欢迎嚟到今日嘅课堂。」（服务首次翻译请求） | 17 | **5723ms** | 首轮长尾（连接/限速）；同句在同传链路 916ms / 缓存 0ms |
+| en→zh + zh→en（同传链路） | 51–162 | 788–916ms | 正常 |
+| 逐行批量：菜单 13 行（3 并发） | ~110 | 总 5.9–7.5s | 均值约 0.45–1.5s/行 |
+| 逐行批量：告示 6 行（3 并发） | ~190 | 总 3.6–6.0s | 含首轮长尾 |
+| 缓存命中 | — | **4ms** | `provider=cache, ms=0` |
+| 同语系（en→en） | 11 | 0ms | `provider=passthrough` |
+
+**对外口径**：MyMemory 单次 **0.7–5.7s**（通常 0.8–1.1s；首轮长句 5.7s）；整图逐行总耗时 3.6–7.5s。
+
+### 4.2 质量样例（真实输出）
+
+| 方向 | 原文 | 译文 | 评价 |
+|---|---|---|---|
+| zh→en | 各位同学早晨，欢迎嚟到今日嘅课堂。 | Good morning, everyone. Welcome to today's class. | ✅ 流畅 |
+| zh→en | 茶餐厅 · 是日精选 | Cha Chaan Teng · Daily Specials | ✅ 港式译法准确 |
+| zh→en | 今日推介·堂食外卖同价 | Today's Special – Same Price for Dine-In and Takeout | ✅ |
+| zh→en | 菠萝油 $12 | Pineapple Bun with Butter $12 | ✅ |
+| zh→en | 丝袜奶茶 $18 | Silk Stocking Milk Tea $18 | ✅ |
+| zh→en | 干炒牛河 $48 | Stir-fried Beef Chow Fun $48 | ✅ |
+| zh→en | 冻柠茶 $20 / 西多士 $28 / 叉烧饭 $45 / 是日例汤 $15 | （整图 13/13 行全部翻译成功；逐行结果见 `_research/img_menu.json`） | ✅ 无失败行 |
+| en→zh | Good morning everyone, and welcome to today's workshop. In this session, we will explore how voice and vision models can help students follow a multilingual class. | 大家好，早上好！欢迎参加今天的研讨会。在本节课中，我们将探讨语音和视觉模型如何帮助学生跟… | ✅ 语义完整、中文自然 |
+| en→zh | Hackathon Workshop | 黑客马拉松工作坊 | ✅ |
+| en→zh | Building Multilingual Voice Agents | 构建多语言语音代理 | ✅ 直译可接受 |
+| en→zh | Friday 3:00 PM · Room 301, Academic Building | 周五下午3:00 · 学术楼301室 | ✅ |
+| en→zh | Open to all students. Bring your laptop and your curiosity. | 面向所有学生。请带上您的笔记本电脑和好奇心。 | ✅ |
+| en→zh | Hackathon Workshop — Building Multilingual Voice Agents（告示 6/6 行） | 见 `_research/img_notice.json` | ✅ 无失败行 |
+| 粤语→en | 各位同学早晨，欢迎嚟到今日嘅课堂。 | Good morning, everyone. Welcome to today's class. | ✅ 书面化后即可正确翻译 |
+| 混说→en | 今日我地会讲下 Large Language Model 嘅应用同埋点样做 Real-Time Translation… | （smoke 中同传链路）Good morning, everyone. Welcome to today's AI … | ✅ 英文术语保留在译文中；整句语义正确 |
+
+### 4.3 本地 Marian 回退（实验，默认关闭）
+
+| 项 | 实测 |
+|---|---|
+| 模型 | `Helsinki-NLP/opus-mt-zh-en` 77.9M 参数；首次加载含 312MB 下载 **112.1s** |
+| 「各位同学早晨，欢迎嚟到今日嘅课堂。」 | 739ms → "Welcome to today's class in the morning." ⚠️ 生硬 |
+| 混说句 | 2990ms → "Today, we're going to talk about the use of large laguage model…" ⚠️ 可读但有错字 |
+| 「茶餐厅 · 是日精选」 | "The teahouse. It's a choice." ❌ |
+| 「菠萝油 $12」 | "Pineapple oil. $12." ❌ |
+| 「鲜虾云吞面 $42」 | "Shrimp clouds, 42 bucks." ❌ |
+| en→zh | hf-mirror 下载被流控（0 字节/中断），未完成 → 不可用 |
+
+**决策与默认**：本地 MT 质量不足以用于演示/评审，**默认关闭**（`ECHOWAY_LOCAL_TRANSLATE=off`、`provider_order=["mymemory"]`、`health.translate.fallback=null`、`local.enabled=false`）；`ECHOWAY_LOCAL_MT=1`（或 `ECHOWAY_LOCAL_TRANSLATE=auto|on` / `ECHOWAY_TRANSLATE_PROVIDER=local`）才启用，且默认不加载 torch/transformers。开启后：`provider_order=["mymemory","local"]`，仅 zh→en 有本机缓存模型；en→zh 缺失时回退失败并在错误信息里说明。详见 `FEASIBILITY.md §4.2`。
+
+### 4.4 翻译失败路径（模拟断网）
+
+在进程内把 `translate._mymemory_chunk` 替换为抛 `TranslateError("MyMemory 网络错误：ConnectionError: simulated offline")` 后调用 `translate_text('各位同学早晨，欢迎来到今天的课堂。','zh','en')`：
+
+```
+translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: MyMemory 网络错误：ConnectionError: simulated offline
+```
+
+对应 HTTP 行为：`/api/translate` → 503 `translate_failed`；`/api/utterance` → 200，`translations.en={text:null,error,ms:0}`、其余字段正常、`tts` 视情况为 null + `tts_error`；`/api/image/translate` → 200，失败行 `{text:null,error}` 并计入 `failed`，其它行正常，TTS 跳过并带 `tts_error`。**不返回原文冒充译文**；前端按验收 F2「翻译失败时仍显示原文并标注失败/可重试」处理（`text:null` 时回显原文）。未做真实断网演练，此为代码路径 + 单元模拟验证。
+
+## 5. TTS 评测（edge-tts 7.4.2）
+
+| 用例 | 音色 | 文本 | 耗时 | 结果 |
+|---|---|---|---|---|
+| `POST /api/tts` yue 默认 | `zh-HK-HiuGaaiNeural` | 17 字粤语 | 2331ms | 200 · 32.7KB MP3 · `X-TTS-Ms=2331` |
+| `POST /api/tts` yue 指定 | `zh-HK-WanLungNeural` | 17 字粤语 | 1895ms | 200 · 25.3KB |
+| `POST /api/tts` en 默认 | `en-US-AriaNeural` | 44 字英文 | 1485ms | 200 · 22.6KB |
+| `POST /api/tts` zh 指定 | `zh-CN-YunxiNeural` | 14 字中文 | 1129ms | 200 · 19.7KB |
+| 重复请求（相同 text/voice/rate） | `en-US-AriaNeural` | 同上 | **5ms** | `X-TTS-Cached=1`，字节一致 |
+| 同传粤→en 朗读译文 | `en-US-GuyNeural` | 158 字英文 | 1445ms | 66.8KB |
+| 同传英→zh 朗读译文 | `zh-CN-XiaoxiaoNeural` | 51 字中文 | 1935ms | 71.7KB |
+| 同传粤→yue 朗读原文 | `zh-HK-HiuGaaiNeural` | 51 字中文 | 1260ms | 90.4KB |
+| 图片朗读（菜单英文译文，截断 300 字） | `en-US-AriaNeural` | 300 字英文 | 1390ms | 207.4KB |
+| 图片朗读（告示中文译文） | `zh-CN-XiaoxiaoNeural` | 107 字中文 | 1325ms | 125.7KB |
+| 独立进程冷调用 | WanLung / Aria | 短句 | 1096ms / 1108ms | 网络正常时冷启动也在 ~1.1s |
+
+**耗时口径**：**1.2–6.6s**（正常 1.1–2.4s；长文本/网络抖动时 2.6–2.8s，09:16 一次 6.63s；缓存命中 4–5ms）。`X-TTS-Ms`、`X-TTS-Voice`（响应头）与 `/api/health.voices` 供前端/仪表读取。音色不匹配自动纠正：菜单请求传 `voice=zh-HK-WanLungNeural` 而朗读语言为 `en` → 日志「忽略与朗读语言(en)不匹配的音色…改用默认音色」，实际 `voice=en-US-AriaNeural`、`tts.lang=en`。
+
+## 6. OCR 与图片翻译评测（RapidOCR 1.4.4）
+
+| 用例 | 图片 | 耗时分解 | 行数/翻译 | 结果 |
+|---|---|---|---|---|
+| 菜单 + `my_lang=en`（含 TTS，传错配音色被纠正） | `menu_zh.png` 1080×1640 | OCR **3135ms** + 翻译 **7518ms** + TTS 1390ms（Aria）→ 总 **12090ms** | 13 行 / 13 成功 / 0 失败 | 200，`tts.lang=en`，`voice=en-US-AriaNeural`，`audio_url` 可取回音频；菜名价格全中；读英文译文 |
+| 告示 + `my_lang=zh`（含 TTS） | `notice_en.png` 1280×960 | OCR **3007ms** + 翻译 **6047ms** + TTS 1325ms（Xiaoxiao）→ 总 **10414ms** | 6 行 / 6 成功 | 200；`Hackathon Workshop`→黑客马拉松工作坊 等；TTS 中文 |
+| 告示 + `my_lang=off`（仅 OCR+翻译，第二次运行） | 同上 | OCR 1589ms + 翻译 **3ms**（内存缓存）+ TTS off → 总 **1606ms** | 6 行 | 200，`tts=null`；证明缓存有效 |
+| 预探首轮（09:14–09:17，含并发） | 菜单 / 告示 | 菜单 OCR 3.67s + 翻译 6.15s + TTS 2.63s = 11.3–14.0s；告示 OCR 3.23s + 翻译 3.59s + TTS 2.71s = 9.5–10.4s | 13 / 6 | 同量级 |
+| 非图片字节 | — | 148ms | — | 400 `invalid_image`（可读中文） |
+
+**识别文本**（真实输出，菜单 13 行节选）：`HONG KONG CAFE·EST.1987`、`茶餐厅·是日精选`、`今日推介·堂食外卖同价`、`菠萝油 $12`、`丝袜奶茶 $18`、`干炒牛河 $48`、`鲜虾云吞面 $42`、`冻柠茶 $20`、`西多士 $28`、`叉烧饭 $45`、`是日例汤 $15`。
+**告示 6 行**：`NexusHK 2027 · Student Workshop`、`Hackathon Workshop`、`Building Multilingual Voice Agents`、`Friday 3:00 PM · Room 301, Academic Building`、`Open to all students. Bring your laptop and your curiosity.`、`EchoWay · Voice & Multimodal Track · Light refreshments provided`。
+
+**语义确认**：图片 TTS 按**我的收听语言**朗读（与实时同传、逐行点读同一语义）——`my_lang=en` → 读英文（有英文译文读英文译文，如中文菜单；没有则读英文原文，如英文告示）；`my_lang=zh` / `yue` → 读中文（有中文译文读中文译文，如英文告示；没有则读中文原文，如中文菜单；`yue` 用粤语音色）；`my_lang=off` → 不合成（`tts:null`）。实测（`menu_zh.png`）：`my_lang=en` → `en-US-AriaNeural` + 英文译文（截断 300 字）；`my_lang=yue` → `zh-HK-WanLungNeural` + 中文原文（136 字）；`my_lang=zh` → `zh-CN-XiaoxiaoNeural` + 中文原文；`my_lang=off` → `tts:null`。音色参数只在与朗读语言匹配时采用，否则自动纠正（菜单 `my_lang=en` + 传入 WanLung → Aria）。utterance 中文同族（zh 原文 + `my_lang=yue`）读原文（已实测 `tts.lang=yue`、`voice=zh-HK-HiuGaaiNeural`、`read_original`）。
+
+## 7. 端到端延迟与「≤3.5s」目标
+
+### 7.1 后端单请求实测（整机空闲）
+
+| 用例 | ASR | 翻译 | TTS | 后端总耗时（`total_ms`） |
+|---|---|---|---|---|
+| 粤语 MP3 → `my_lang=en`（读英文译文） | 5328ms | 916ms | 1445ms（Guy） | **7692ms** |
+| 英文 MP3 → `my_lang=zh`（读中文译文） | 5655ms | 788ms | 1935ms（Xiaoxiao） | **8381ms** |
+| 粤语 MP3 → `my_lang=yue`（读原文） | 6036ms | 0ms（译文命中缓存） | 1260ms（HiuGaai） | **7298ms** |
+| 普通话 MP3 → `my_lang=off`（仅字幕） | 4565ms | 1059ms | — | **5626ms** |
+| 菜单图片整请求（`my_lang=en`，OCR+逐行翻译+TTS） | OCR 3135ms | 7518ms | 1390ms | **12050ms** |
+| 告示图片整请求（`my_lang=zh`，OCR+逐行翻译+TTS） | OCR 3007ms | 6047ms | 1325ms | **10384ms** |
+
+### 7.2 端到端（用户视角：点示例/开口 → 字幕+语音出现）
+
+| 口径 | 数值 | 依据 |
+|---|---|---|
+| 后端 `/api/utterance` 单请求 | **5.6–8.4s**（正常空闲）；**11.2–18.1s**（与其它任务并发/冷启动时） | 上表 + 09:17 并发日志（mixed auto：ASR 11.4s + MT 5.4s + TTS 1.4s = 18.1s） |
+| 后端 `/api/image/translate` 整请求 | **9.5–14.0s**（正常 10.4–12.1s；仅 OCR+翻译/缓存命中 1.6–10s） | 上表 + 预探 |
+| 前端端到端（录音窗口/上传 + 后端 + 渲染/播放缓冲） | 约 **10–19s/句** | `PRODUCT.md` 对外口径；同机 `tools/ui_e2e.py` 的主流程记录（`docs/E2E_REPORT.md`） |
+| 分阶段合计（ASR 5–9s + MT 0.7–5.7s + TTS 1.2–6.6s） | 6.9–21.3s | 与 10–19s 区间一致 |
+
+### 7.3 为什么没达到「单句端到端 ≤3.5s」
+
+1. **整段批处理 ASR**：Whisper 需解码完整句（10–12s 音频）才出文本；small int8 在 8 核 CPU 上 3.4–8.8s，单项已超 3.5s。流式 VAD 分段/增量解码未实现。
+2. **翻译串行在 ASR 之后**：MyMemory 0.8–1.1s 常态、长尾 5.7s；本地 NMT 质量不达标且加载重（112s / 0.6–1.0GB）。
+3. **TTS 在译文之后**（字幕展示后并行播放）：edge-tts 1.2–2.4s、长尾 6.6s；无法零延迟。
+4. **无 GPU**：`base` 快 2–3 倍但粤语/混说质量不可接受；`medium/large` 未评估（下载 + CPU RTF 更差）。
+5. 补充：前端「自动聆听」还有录音窗口（静音断句约 1.2–1.5s）与上传开销，故 UI 端到端 10–19s。
+
+**已实现缓解**：字幕先于 TTS 展示（TTS 不阻塞）；三级内存缓存（重复请求 4ms–0.4s）；同传一次往返省去多次 HTTP；`/api/asr`、`/api/translate`、`/api/tts` 独立端点支持前端自行流水线。**后续路线**：VAD 流式分段、热词/上下文缓存、量化本地 MT 或低延迟翻译服务、TTS 流式播放、GPU 部署。详见 `FEASIBILITY.md §7`。
+
+## 8. 错误与降级（实测 15/15）
+
+| 场景 | HTTP | `error.code` | message 示例 |
+|---|---|---|---|
+| `POST /api/asr` 缺 `audio` | 422 | `invalid_request` | 请求参数错误：audio: Field required |
+| `POST /api/asr` `language=fr` | 400 | `invalid_language` | 不支持的语言参数：fr（可选 auto / yue / zh / en） |
+| `POST /api/translate` 空文本 | 400 | `empty_text` | 文本不能为空 |
+| `POST /api/translate` `targets=["fr"]` | 400 | `invalid_targets` | 不支持的 targets：fr（可选 en / zh） |
+| `POST /api/translate` `source=jp` | 400 | `invalid_language` | 不支持的 source：jp（可选 auto / yue / zh / en） |
+| `POST /api/tts` 空文本 | 400 | `empty_text` | 朗读文本不能为空 |
+| `POST /api/tts` 未知音色 `xx-YY-Nope` | 400 | `invalid_voice` | 未知音色：xx-YY-Nope |
+| `POST /api/utterance` `my_lang=fr` | 400 | `invalid_my_lang` | 不支持的 my_lang：fr（可选 yue / zh / en / off） |
+| `GET /api/audio/notexist` | 404 | `audio_not_found` | 音频不存在或已过期（内存缓存保留 20 分钟） |
+| `GET /api/audio/..bad..` | 404 | `audio_not_found` | 音频不存在或已过期（已做 id 白名单，防路径穿越） |
+| `GET /api/unknown` | 404 | `not_found` | 资源不存在：/api/unknown |
+| `GET /api/asr`（方法不允许） | **405** | `method_not_allowed` | 该接口不支持 GET 方法（允许：POST）+ `Allow: POST` |
+| `POST /api/translate` 非 JSON body | 422 | `invalid_request` | 请求参数错误：0: JSON decode error |
+| CORS 预检（`Origin` 非本机） | 200 | — | `Access-Control-Allow-Origin: *`、`Access-Control-Allow-Methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT` |
+| CORS 实际请求 | 200/4xx | — | 响应含 `Access-Control-Allow-Origin: *` |
+| 非图片上传 | 400 | `invalid_image` | 无法解析图片（支持 png/jpg/webp）：UnidentifiedImageError… |
+| 翻译全部失败（模拟断网） | 503（translate）/ 200 降级（utterance/image） | `translate_failed` | 翻译失败（zh→en）：mymemory: MyMemory 网络错误… |
+| TTS 失败 | 503（tts）/ 200 降级（utterance/image） | `tts_failed` | `tts:null` + `tts_error`（不阻塞字幕/OCR）；未做真实断网演练 |
+
+## 9. 已知限制与未验证项（评测视角）
+
+- 准确率：粤语书面化丢方言字（「嚟到」→「来到」）、混说「更轻松」→「更轻重感」；`base` 更差。无 `yue` 专用能力（large-v3 未评估）。
+- 延迟未达 ≤3.5s（见 §7）；`medium/large-v3-turbo` 未测（下载限速 + CPU RTF 差）。
+- 翻译强依赖 MyMemory（无 SLA、匿名配额）；本地 MT 默认关闭（质量差，en→zh 未下载成功）。
+- TTS 依赖 edge-tts 端点；音色 7 个；上游接口可能变动。
+- OCR 仅验证干净样张；手写/低对比/旋转/透视未验证；3–5s/张。
+- ASR 串行锁；单进程内存缓存（重启清空）；不支持多 worker；音频 ≤25MB、建议 ≤30s；图片 ≤12MB；文本 ≤1000 字。
+- 未验证：真机 Safari mp4/aac 上传、iOS/Android、多用户并发压测、长音频自动切段。
+- 评测未覆盖：真实断网演练（翻译/TTS 降级为单元模拟 + 代码路径审查）、UI 端到端（由 `tools/ui_e2e.py` 另行记录于 `docs/E2E_REPORT.md`）。
+
+## 9.1 干净副本启动验证（无 `_research/`、无 `.cache/`、无 `web/`）
+
+为确认 `python app.py` 不依赖研究目录与测试产物，把 `app.py`、`server/`、`samples/`、`requirements.txt` 复制到 `%TEMP%\echoway_clean_test`（不含 `_research/`、`.cache/`、`web/`），`PORT=8011 python app.py` 启动后实测（2026-12-16 09:45–09:47）：
+
+| 检查 | 结果 |
+|---|---|
+| 启动与就绪 | 约 15s 内 `health.ok`；`asr ready=True`（`load_ms=5832`）；无 `web/` 时根路径返回占位页 200（1083 字节） |
+| 静态示例 | `/samples/lecture_yue.mp3` 200（73152 B）、`/samples/menu_zh.png` 200（1459108 B） |
+| `POST /api/asr`（yue WAV） | 200，`language=yue`，文本「各位同学早晨,欢迎来到今天的 AI 课堂…」；耗时 48.3s（与 UI E2E/录屏并发抢 CPU 的长尾，空闲基准见 §3.4） |
+| `POST /api/translate` auto→en | 200（2927ms，`Good morning, everyone. Welcome to today's class.`） |
+| `POST /api/tts` en | 200（1104ms，15120 B，`en-US-AriaNeural`） |
+| `POST /api/image/translate`（菜单 `my_lang=off`） | 200，13 行全部有译文；首轮 11.6s（OCR+逐行翻译），二次走缓存 1.65s（OCR 1604ms + 翻译 4ms）；响应结构 `{id,width,height,source_lang,lines:[{source,box,score,translations:{en:{text,ms,provider}}}],ocr_ms,translate_ms,total_ms,tts}` |
+
+结论：运行期只依赖 `samples/` 与 `web/`（`web/` 缺失也能启动并显示占位页）；模型缓存走用户目录 `~/.cache/huggingface`（首次联网从 hf-mirror 下载，仓库内无权重）；`server/`、`app.py` 无 `_research/`、`.cache/` 引用。验证后 8011 已停止，测试副本已删除。
+
+## 10. 复现命令
+
+```powershell
+python -m pip install -r requirements.txt
+python app.py                               # 终端 1（默认 127.0.0.1:8000；PORT 可覆盖）
+python server/smoke_test.py                 # 终端 2：48 项冒烟（约 90–120s）
+# 原始日志：_research/smoke.log、_research/server_run.log
+# 基准（研究用）：python _research/bench_asr.py --models base,small --vad 1
+```
+
+## 11. 与验收清单的对应（后端/评测范围）
+
+| 验收项 | 状态 | 证据 |
+|---|---|---|
+| A1 单命令启动、8000 端口、API+静态 | ✅ | `python app.py`；`GET /` 200；`GET /api/health` 22ms |
+| A2 示例素材内置（4 音频 + 菜单 + 告示） | ✅ | `samples/`（MP3/WAV/PNG + README + gen_samples.py） |
+| A3 health 秒回、模型状态、voices 7 个 | ✅ | 22ms；字段见 §2 |
+| B1/B2 示例同传字幕（原文简体 + 英文/中文译文） | ✅（API 层） | smoke utterance 4 项；原文简体、译文正确；UI 呈现见 E2E |
+| B3 切换收听语言后音色/文本同步切换 | ✅（API 层） | 粤→en Guy / 英→zh Xiaoxiao / 粤→yue HiuGaai 读原文 / off 不读 |
+| B6 延迟字段真实（asr_ms/mt ms/tts ms/total_ms） | ✅ | smoke 与日志逐条记录，未造假 |
+| C1 菜单 OCR ≥4 行含「菠萝油」「$12」+ 英文 | ✅ | 13 行、8 菜名全中；`box` 原图坐标 |
+| C2 告示含 Hackathon/Workshop/Room 301 + 中文 | ✅ | 6 行全中 |
+| C3 朗读全部按「我的收听语言」朗读 | ✅ | menu my_lang=en → en/Aria（读英文译文）；menu my_lang=yue → yue/WanLung（读中文原文）；notice my_lang=zh → zh/Xiaoxiao（读中文译文）；音色纠偏（menu en + 传入 WanLung → Aria） |
+| C4 上传/超限/非图片可读错误 | ✅ | 400 `invalid_image`；上限 413 `image_too_large`（代码路径） |
+| E3 隐私说明（语音/图片本机处理、不落盘、15 分钟缓存） | ✅ | 服务端仅内存缓存；音频缓存 20min ≥15min；图片/音频绝无临时文件 |
+| F1 后端离线不白屏 | （前端范围） | `/api/health` 可达性由前端处理 |
+| F2 翻译失败仍显示原文并标注；TTS 失败不阻塞 | ✅（API 契约） | `{text:null,error}` / `tts:null+tts_error`；前端据此回显原文；见 §4.4/§8 |
+| G3 评测记录（ASR 样本/耗时/语言识别、翻译、TTS/OCR） | ✅ | 本文 |
+| G4 无密钥、无大模型权重入库 | ✅ | 仓库无权重、无 key；模型在用户 `~/.cache` 首次联网下载 |
+
+> UI 相关验收（B4/B5/B7、C 系列交互、D 无障碍、E1/E2、F3/F4、G2 录制）由 lead 的 `tools/ui_e2e.py` / `tools/a11y_audit.py` / `tools/record_demo.py` 记录，见 `docs/E2E_REPORT.md` 等。

@@ -1,0 +1,503 @@
+{
+  "url": "http://127.0.0.1:8000",
+  "views": {
+    "live": {
+      "unnamed": [],
+      "imgsNoAlt": [],
+      "live": [
+        {
+          "tag": "BUTTON",
+          "live": "polite",
+          "role": null,
+          "testid": "engine-status"
+        },
+        {
+          "tag": "SPAN",
+          "live": "off",
+          "role": null,
+          "testid": ""
+        },
+        {
+          "tag": "DIV",
+          "live": "polite",
+          "role": null,
+          "testid": ""
+        }
+      ],
+      "headings": [
+        {
+          "level": 2,
+          "text": "听到的语言"
+        },
+        {
+          "level": 2,
+          "text": "我的收听语言"
+        },
+        {
+          "level": 2,
+          "text": "说话"
+        },
+        {
+          "level": 2,
+          "text": "示例课堂"
+        },
+        {
+          "level": 2,
+          "text": "延迟仪表"
+        },
+        {
+          "level": 2,
+          "text": "同传字幕"
+        },
+        {
+          "level": 1,
+          "text": "让每一句话，都被听懂。"
+        }
+      ],
+      "lowContrast": [],
+      "gradSkipped": 1,
+      "gradBgSkipped": 59,
+      "smallTargets": [],
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕"
+    },
+    "photo": {
+      "unnamed": [],
+      "imgsNoAlt": [],
+      "live": [
+        {
+          "tag": "BUTTON",
+          "live": "polite",
+          "role": null,
+          "testid": "engine-status"
+        },
+        {
+          "tag": "DIV",
+          "live": "polite",
+          "role": null,
+          "testid": ""
+        }
+      ],
+      "headings": [
+        {
+          "level": 1,
+          "text": "拍照翻译"
+        },
+        {
+          "level": 2,
+          "text": "识别与译文"
+        },
+        {
+          "level": 3,
+          "text": "选一张图片，逐行看懂它"
+        }
+      ],
+      "lowContrast": [],
+      "gradSkipped": 0,
+      "gradBgSkipped": 23,
+      "smallTargets": [],
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕"
+    },
+    "about": {
+      "unnamed": [],
+      "imgsNoAlt": [],
+      "live": [
+        {
+          "tag": "BUTTON",
+          "live": "polite",
+          "role": null,
+          "testid": "engine-status"
+        },
+        {
+          "tag": "DIV",
+          "live": "polite",
+          "role": null,
+          "testid": ""
+        }
+      ],
+      "headings": [
+        {
+          "level": 1,
+          "text": "让每一种语言，\n都被听见，也被看见。"
+        },
+        {
+          "level": 2,
+          "text": "为谁解决什么问题"
+        },
+        {
+          "level": 2,
+          "text": "三种模态，共用一条管线"
+        },
+        {
+          "level": 2,
+          "text": "真实模型与数据"
+        },
+        {
+          "level": 2,
+          "text": "隐私与本地处理"
+        },
+        {
+          "level": 2,
+          "text": "键盘与快捷操作"
+        },
+        {
+          "level": 2,
+          "text": "延迟与设计取舍"
+        },
+        {
+          "level": 2,
+          "text": "队伍「一路」· 赛道四"
+        }
+      ],
+      "lowContrast": [],
+      "gradSkipped": 1,
+      "gradBgSkipped": 119,
+      "smallTargets": [],
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕"
+    }
+  },
+  "keyboard": {
+    "tab_stops": [
+      {
+        "tag": "BUTTON",
+        "testid": "font-minus",
+        "name": "缩小字幕字号（当前 112%）",
+        "w": 30,
+        "h": 30
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "font-plus",
+        "name": "放大字幕字号（当前 112%）",
+        "w": 30,
+        "h": 30
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "contrast-toggle",
+        "name": "高对比模式",
+        "w": 30,
+        "h": 30
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "engine-status",
+        "name": "本地引擎就绪，点击重新检测",
+        "w": 121,
+        "h": 34
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "bigscreen-btn",
+        "name": "课堂大屏",
+        "w": 106,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "",
+        "name": "自动",
+        "w": 80,
+        "h": 34
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "",
+        "name": "粤语",
+        "w": 80,
+        "h": 34
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "",
+        "name": "普通话",
+        "w": 80,
+        "h": 34
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "",
+        "name": "English",
+        "w": 80,
+        "h": 34
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "",
+        "name": "粤语",
+        "w": 109,
+        "h": 34
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "",
+        "name": "普通话",
+        "w": 109,
+        "h": 34
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "",
+        "name": "English",
+        "w": 109,
+        "h": 34
+      },
+      {
+        "tag": "SELECT",
+        "testid": "voice",
+        "name": "朗读音色",
+        "w": 300,
+        "h": 34
+      },
+      {
+        "tag": "INPUT",
+        "testid": "rate",
+        "name": "朗读语速",
+        "w": 254,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "speak-toggle",
+        "name": "自动朗读译文与原文",
+        "w": 38,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "mic-btn",
+        "name": "开始聆听",
+        "w": 74,
+        "h": 74
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "mode-auto",
+        "name": "自动聆听",
+        "w": 64,
+        "h": 27
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "mode-ptt",
+        "name": "按住说话",
+        "w": 64,
+        "h": 27
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "sample-yue",
+        "name": "播放粤语课堂示例",
+        "w": 166,
+        "h": 47
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "sample-zh",
+        "name": "播放普通话课堂示例",
+        "w": 166,
+        "h": 47
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "sample-en",
+        "name": "播放 English lecture 示例",
+        "w": 166,
+        "h": 47
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "sample-mixed",
+        "name": "播放中英混说示例",
+        "w": 166,
+        "h": 47
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "upload-btn",
+        "name": "上传本地音频\nmp3 / wav / m4a ·",
+        "w": 338,
+        "h": 33
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "export-btn",
+        "name": "导出笔记",
+        "w": 88,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "clear-btn",
+        "name": "清空",
+        "w": 65,
+        "h": 32
+      }
+    ],
+    "focus_visible_style": {
+      "outlineStyle": "solid",
+      "outlineWidth": "2px",
+      "outlineColor": "rgb(255, 200, 87)"
+    }
+  },
+  "mobile": {
+    "live": {
+      "unnamed": [],
+      "imgsNoAlt": [],
+      "live": [
+        {
+          "tag": "BUTTON",
+          "live": "polite",
+          "role": null,
+          "testid": "engine-status"
+        },
+        {
+          "tag": "DIV",
+          "live": "polite",
+          "role": null,
+          "testid": ""
+        }
+      ],
+      "headings": [
+        {
+          "level": 2,
+          "text": "听到的语言"
+        },
+        {
+          "level": 2,
+          "text": "我的收听语言"
+        },
+        {
+          "level": 2,
+          "text": "说话"
+        },
+        {
+          "level": 2,
+          "text": "示例课堂"
+        },
+        {
+          "level": 2,
+          "text": "延迟仪表"
+        },
+        {
+          "level": 2,
+          "text": "同传字幕"
+        },
+        {
+          "level": 1,
+          "text": "让每一句话，都被听懂。"
+        }
+      ],
+      "lowContrast": [],
+      "gradSkipped": 1,
+      "gradBgSkipped": 55,
+      "smallTargets": [],
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕"
+    },
+    "photo": {
+      "unnamed": [],
+      "imgsNoAlt": [],
+      "live": [
+        {
+          "tag": "BUTTON",
+          "live": "polite",
+          "role": null,
+          "testid": "engine-status"
+        },
+        {
+          "tag": "DIV",
+          "live": "polite",
+          "role": null,
+          "testid": ""
+        }
+      ],
+      "headings": [
+        {
+          "level": 1,
+          "text": "拍照翻译"
+        },
+        {
+          "level": 2,
+          "text": "识别与译文"
+        },
+        {
+          "level": 3,
+          "text": "选一张图片，逐行看懂它"
+        }
+      ],
+      "lowContrast": [],
+      "gradSkipped": 0,
+      "gradBgSkipped": 22,
+      "smallTargets": [],
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕"
+    },
+    "about": {
+      "unnamed": [],
+      "imgsNoAlt": [],
+      "live": [
+        {
+          "tag": "BUTTON",
+          "live": "polite",
+          "role": null,
+          "testid": "engine-status"
+        },
+        {
+          "tag": "DIV",
+          "live": "polite",
+          "role": null,
+          "testid": ""
+        }
+      ],
+      "headings": [
+        {
+          "level": 1,
+          "text": "让每一种语言，\n都被听见，也被看见。"
+        },
+        {
+          "level": 2,
+          "text": "为谁解决什么问题"
+        },
+        {
+          "level": 2,
+          "text": "三种模态，共用一条管线"
+        },
+        {
+          "level": 2,
+          "text": "真实模型与数据"
+        },
+        {
+          "level": 2,
+          "text": "隐私与本地处理"
+        },
+        {
+          "level": 2,
+          "text": "键盘与快捷操作"
+        },
+        {
+          "level": 2,
+          "text": "延迟与设计取舍"
+        },
+        {
+          "level": 2,
+          "text": "队伍「一路」· 赛道四"
+        }
+      ],
+      "lowContrast": [],
+      "gradSkipped": 1,
+      "gradBgSkipped": 118,
+      "smallTargets": [],
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "一路同声 EchoWay · 粤 · 普 · 英 实时同传与无障碍字幕"
+    }
+  }
+}

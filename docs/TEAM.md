@@ -15,7 +15,7 @@ Agent 团队负责工程实现与验证，人类成员负责产品判断、真�
 | 角色 | 负责范围（写权限） | 交付物 |
 |---|---|---|
 | Lead（root agent） | `README.md`、`docs/`、`samples/`、`tools/`、仓库与平台操作 | 产品定义、API 契约、集成、E2E 验证、录屏、README、Release、CP1–CP3 提交 |
-| `pipeline`（后端与模型） | `server/`、`requirements.txt`、`_research/` | FastAPI 服务：faster-whisper ASR / 翻译 / edge-tts / RapidOCR；示例音频与图片生成；`_research/FEASIBILITY.md` 实测数据 |
+| `pipeline`（后端与模型） | `server/`、`requirements.txt`、`_research/`、`docs/FEASIBILITY.md`、`docs/EVALUATION.md` | FastAPI 服务：faster-whisper ASR / 翻译 / edge-tts / RapidOCR；示例音频与图片生成；实测数据与选型记录（`docs/FEASIBILITY.md`、`docs/EVALUATION.md`） |
 | `frontend`（前端体验） | `web/` | 单页应用：实时同传控制台、课堂大屏、拍照翻译、无障碍特性；先用 mock 模式开发，再切真实 API |
 | `qa`（验收与录制，按需） | `tools/`、`docs/demo/` | Playwright 端到端脚本、截图、演示录屏、兼容性检查 |
 
@@ -27,6 +27,6 @@ Agent 团队负责工程实现与验证，人类成员负责产品判断、真�
 ## 三天节奏（真实提交节奏，满足 CP2/CP3 的「近 7 天 ≥5 次提交、跨 ≥3 天」）
 | 日期 | 目标 | 提交内容 |
 |---|---|---|
-| D1（12-16） | 可跑起来的核心雏形 | 产品/契约文档、后端管线、前端控制台、示例素材、首版 README、CP1 通过 |
-| D2（12-17） | 体验与多模态完善 | 拍照翻译、大屏/无障碍、延迟优化、术语/容错、真实使用测试反馈 |
-| D3（12-18） | 闭环与发布 | 端到端修复、录屏（1 分钟 / 2–3 分钟）、README 最终版、GitHub Release、CP2/CP3 提交 |
+| D1（12-16） | 完整可运行原型 + 全链路验证 | 产品/契约文档、后端管线（ASR/翻译/TTS/OCR）、前端控制台（实时同传/大屏/拍照翻译/无障碍）、示例素材、冒烟 48/48 与 E2E 25/25、无障碍与离线/权限探针、两版演示视频、README、CP1 通过、CP2 提交 |
+| D2（12-17） | 真实使用测试与体验打磨 | 3 位同学试用并写 `docs/USER_TEST.md`、按反馈修复术语/容错/延迟、复测与补录 |
+| D3（12-18） | 闭环与发布 | 端到端修复与复测、README 最终版、GitHub Release、CP3 提交与路演准备 |
