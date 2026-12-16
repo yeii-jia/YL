@@ -1,0 +1,12 @@
+# 可选：本地 Marian/OPUS NMT 回退（实验性、默认关闭；短词/菜单译文质量明显差于 MyMemory）
+# 实测环境：torch 2.12.1 + transformers 5.20.1 + sentencepiece 0.2.3（Python 3.12 / CPU）
+# 仅当需要离线兜底时安装：
+#   python -m pip install -r requirements-local-mt.txt
+# 启用方式（任选其一）：
+#   ECHOWAY_LOCAL_MT=1            → 等价 auto：只用本机已缓存模型，不主动下载
+#   ECHOWAY_LOCAL_TRANSLATE=on    → 启动时后台下载/加载（Helsinki-NLP/opus-mt-zh-en、opus-mt-en-zh，共约 620MB）
+#   ECHOWAY_TRANSLATE_PROVIDER=local → 本地优先，MyMemory 兜底
+# 模型下载走 HF 镜像：HF_ENDPOINT=https://hf-mirror.com
+torch>=2.4
+transformers>=4.45
+sentencepiece>=0.2

@@ -1,0 +1,36 @@
+# EchoWay 后端依赖
+# 实测环境：Windows 11 / Python 3.12 / CPU 8C16T（AMD Ryzen 7 7735H）/ 15GB RAM / 无 GPU
+# 版本号为本机实际验证通过的版本（注释里给出）；下界取实测可用的最低版本，
+# 新环境直接 `python -m pip install -r requirements.txt` 即可。
+# 注意：本文件不包含 torch / transformers（本地 Marian 回退为实验性、默认关闭），
+#       如需尝试本地回退请另装 requirements-local-mt.txt 中的包。
+
+# --- Web 服务 ---
+fastapi>=0.140.9            # 实测 0.140.9
+uvicorn>=0.51.0             # 实测 0.51.0（标准版即可，不需要 uvicorn[standard]）
+python-multipart>=0.0.34    # 实测 0.0.34（FastAPI 解析 multipart 表单 / 上传文件必需）
+pydantic>=2.10              # 实测 2.13.4（fastapi 自动安装）
+
+# --- 语音识别：faster-whisper（CTranslate2，CPU int8），自带 PyAV 解码 mp3/wav/webm/opus/m4a/ogg ---
+faster-whisper>=1.2.1       # 实测 1.2.1；依赖 ctranslate2 / av / tokenizers / huggingface-hub
+# 首次运行会自动从 Hugging Face 下载 Systran/faster-whisper-small（约 460MB）；
+# 国内网络请设置 HF_ENDPOINT=https://hf-mirror.com（服务端内置自动探测，可直连 huggingface.co 时不会改写）。
+
+# --- 语音合成：edge-tts（微软 Edge 在线神经语音，无需 API key） ---
+edge-tts>=7.4.2             # 实测 7.4.2
+# 注意：edge-tts 需要访问微软在线端点（speech.platform.bing.com），离线时 TTS 会失败，
+# 服务端按契约降级（/api/utterance、/api/image/translate 返回 tts:null + tts_error）。
+
+# --- 拍照翻译 OCR：RapidOCR（PP-OCRv4 ONNX，中英文检测 + 识别，自带模型，无需联网） ---
+rapidocr-onnxruntime>=1.4.4  # 实测 1.4.4
+onnxruntime>=1.32.0          # 实测 1.32.0
+opencv-python>=4.10          # 实测 4.13.0.92（rapidocr 依赖 cv2；headless 亦可）
+numpy>=1.26                  # 实测 2.4.6
+pillow>=10.0                 # 实测 11.3.0（图片解码 / 示例素材生成）
+
+# --- 翻译：MyMemory 公共 API（requests，无 key；离线/限流时按契约返回可读错误） ---
+requests>=2.31               # 实测 2.34.2
+
+# --- 文本处理 / 素材生成 ---
+opencc-python-reimplemented>=0.1.7  # 实测 0.1.7（可选：繁体→简体；未装则跳过转换）
+imageio-ffmpeg>=0.6.0               # 实测 0.6.0（仅 samples/gen_samples.py 生成 16k wav 时用到；faster-whisper 解码不依赖它）
