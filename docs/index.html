@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EchoWay 一路同聲 · 即時雙語字幕與拍照翻譯</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+         background: #15130f; color: #f5efe3; line-height: 1.7; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 40px 22px 70px; }
+  h1 { font-size: 2.05rem; margin: 0 0 .3em; letter-spacing: -.02em; }
+  .tag { font-size: .82rem; letter-spacing: .18em; text-transform: uppercase; color: #f2c14e; margin-bottom: 14px; }
+  .lead { color: #d8cfbd; font-size: 1.06rem; max-width: 760px; }
+  .badge { display: inline-block; padding: 3px 11px; border-radius: 999px; background: #2a2519;
+           border: 1px solid #4a4027; color: #f2c14e; font-size: .78rem; margin: 0 6px 6px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 26px 0 8px; }
+  .card { background: #1e1b14; border: 1px solid #35301f; border-radius: 14px; padding: 18px; }
+  .card h2 { font-size: 1.02rem; margin: 0 0 8px; color: #f2c14e; }
+  .card p { margin: 0; color: #cfc6b4; font-size: .92rem; }
+  .card a { color: #ffd87a; }
+  video { width: 100%; border-radius: 12px; border: 1px solid #35301f; background: #000; display: block; }
+  .vlabel { font-size: .85rem; color: #d8cfbd; margin: 22px 0 8px; }
+  .vlabel b { color: #fff; }
+  a { color: #ffd87a; }
+  .links { margin: 26px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  .links a { display: inline-block; padding: 9px 16px; border-radius: 999px; background: #f2c14e;
+             color: #1b160d; font-weight: 700; text-decoration: none; font-size: .9rem; }
+  .links a.ghost { background: transparent; border: 1px solid #5a4f33; color: #f5efe3; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; }
+  td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid #2c281c; }
+  th { color: #f2c14e; font-weight: 600; }
+  .note { margin-top: 22px; padding: 14px 16px; border-left: 3px solid #f2c14e; background: #1e1b14;
+          border-radius: 0 10px 10px 0; color: #d8cfbd; font-size: .9rem; }
+  code { background: #2a2519; padding: 1px 6px; border-radius: 4px; font-size: .88em; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .shots img { width: 100%; border-radius: 8px; border: 1px solid #35301f; }
+  @media (max-width: 720px) { .grid, .shots { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tag">EchoWay · 一路同聲 · Voice &amp; Multimodal Track</div>
+  <h1>讓每一種語言都被聽見、被看見。</h1>
+  <p class="lead">課堂即時雙語字幕：本機語音辨識、線上機器翻譯、神經語音朗讀、課堂大屏、無障礙字號與高對比、拍照選單／告示逐行翻譯。全部真實調用，本機一鍵運行。</p>
+  <div>
+    <span class="badge">本地 Whisper 分句辨識</span>
+    <span class="badge">中英雙語即時字幕</span>
+    <span class="badge">課堂大屏 86–128% 字號</span>
+    <span class="badge">拍照 OCR 逐行翻譯</span>
+    <span class="badge">降級有可讀提示</span>
+  </div>
+
+  <div class="vlabel"><b>1 分鐘核心功能</b>（CP2 · 1:01，含旁白與字幕）</div>
+  <video controls preload="metadata" poster="screenshots/01-home-live.png">
+    <source src="demo/echoway-demo-60s.mp4" type="video/mp4">
+    <a href="demo/echoway-demo-60s.mp4">下載 1 分鐘演示影片</a>
+  </video>
+
+  <div class="vlabel"><b>2–3 分鐘完整流程</b>（CP3 · 2:53，12 個場景）</div>
+  <video controls preload="metadata" poster="screenshots/02-live-yue-en.png">
+    <source src="demo/echoway-walkthrough.mp4" type="video/mp4">
+    <a href="demo/echoway-walkthrough.mp4">下載完整流程影片</a>
+  </video>
+
+  <div class="grid">
+    <div class="card"><h2>它是什麼</h2><p>面向課堂的語音無障礙工具：麥克風或示例音訊 → 本機分句辨識 → 線上翻譯 → 雙語字幕卡 + 語音朗讀；一鍵投屏成大號課堂字幕；拍照選單／告示做行級 OCR 翻譯與朗讀。</p></div>
+    <div class="card"><h2>如實說明</h2><p>這是一個<b>本地單機應用</b>（非公網在線 Demo）：需在自己電腦上 <code>python app.py</code> 運行（見 README）。本頁提供兩版真實錄製影片與截圖；評審可按 README 在 5 分鐘內本機複現。</p></div>
+  </div>
+
+  <h2 style="font-size:1.15rem;margin:30px 0 4px">本機實測摘要（2026-12-16 · Ryzen 7 7735H · 無 GPU）</h2>
+  <table>
+    <tr><th>項目</th><th>結果</th><th>證據</th></tr>
+    <tr><td>後端 smoke</td><td><b>48/48 通過</b></td><td>server/smoke_test.py</td></tr>
+    <tr><td>E2E（真實 Chrome）</td><td><b>25/25 通過</b></td><td>docs/E2E_REPORT.md</td></tr>
+    <tr><td>無障礙靜態審計</td><td>桌面 + 移動 6 視圖 <b>0 問題</b></td><td>docs/A11Y_REPORT.md</td></tr>
+    <tr><td>降級探針</td><td>後端離線 / 麥克風被拒 均可讀提示 + 替代路徑</td><td>docs/DEGRADED_PROBES.md</td></tr>
+    <tr><td>單句端到端</td><td>約 10–19s/句（用戶視角）；後端單請求 5.6–8.4s（空閒）</td><td>docs/EVALUATION.md</td></tr>
+    <tr><td>拍照翻譯</td><td>選單 13 行 / 告示 6 行全中，9.5–14.0s（冷）</td><td>docs/EVALUATION.md §6</td></tr>
+  </table>
+
+  <div class="shots">
+    <img src="screenshots/demo/short-01-live.png" alt="課堂同傳字幕卡">
+    <img src="screenshots/demo/walk-04-bigscreen.png" alt="課堂大屏">
+    <img src="screenshots/demo/walk-06-menu.png" alt="拍照翻譯選單">
+  </div>
+
+  <div class="links">
+    <a href="https://github.com/yeii-jia/YL">GitHub 倉庫</a>
+    <a href="https://github.com/yeii-jia/YL/releases/tag/v1.0.0">Release v1.0.0</a>
+    <a class="ghost" href="https://github.com/yeii-jia/YL/blob/main/README.md">README（5 分鐘複現）</a>
+    <a class="ghost" href="https://github.com/yeii-jia/YL/blob/main/docs/DEMO_SCRIPT.md">DEMO_SCRIPT（旁白與抽幀核驗）</a>
+    <a class="ghost" href="https://github.com/yeii-jia/YL/blob/main/docs/ACCEPTANCE.md">ACCEPTANCE</a>
+  </div>
+
+  <div class="note">
+    <b>已知限制（如實）</b>：未在真機 Safari / iOS / Android 測試；真實用戶測試計劃 12-17 進行（尚未進行，不虛構）；真實斷網演練未做（頁面離線態與麥克風拒絕已由真實瀏覽器探針驗證；翻譯/TTS 失敗降級由模擬測試覆蓋）；粵語辨識不支援（Whisper small 無粵語 token）；目標 ≤3.5s/句未達成，原因與取捨見 docs/EVALUATION.md §7.3。
+  </div>
+</div>
+</body>
+</html>

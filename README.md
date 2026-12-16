@@ -19,6 +19,7 @@
 | 🖼️ 界面截图 | 9 张 E2E 实拍 + 3 张降级探针截图 + 录屏关键帧 | [docs/screenshots/](docs/screenshots/) · [docs/screenshots/demo/](docs/screenshots/demo/) |
 | 📜 录制脚本 | 每场景画面/旁白/操作与录制方法 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
 | 🏷️ GitHub Release | `v1.0.0` 发布说明与附件 | `https://github.com/yeii-jia/YL/releases/tag/v1.0.0` |
+| 🌐 在线展示页（静态） | 两版视频可内嵌播放 + 实测摘要 + 如实说明（非在线 Demo） | `https://yeii-jia.github.io/YL/` |
 
 视频由 `tools/record_demo.py` 自动录制：Playwright 驱动真实 Chrome 打开真实服务，输入为**真实示例音频**（1 分钟版点示例按钮；完整版用 Chrome 假麦克风注入 `samples/wav/lecture_yue.wav` 模拟现场讲话），旁白为 edge-tts 神经语音，烧录中文字幕。所有识别、翻译、朗读、OCR 都是真实调用，无写死结果；视频中显示的耗时均来自当次请求。
 
