@@ -294,7 +294,7 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 
 - **依赖修复**：`requirements.txt` 已固定 `av<17`（见文件内注释）；其余全新环境解析到的版本（fastapi 0.168.1 / uvicorn 0.57.0 / numpy 2.5.5 / opencv 5.1.0.95 / pillow 13.0.0 / onnxruntime 1.32.0 / faster-whisper 1.2.1 / edge-tts 7.4.2）实测通过全部 48 项冒烟。
 - **首次下载时长**：460MB 下载确实取决于网络（本次约 17 分钟）；README 已补充说明「首次启动含下载可能数分钟～十几分钟；模型就绪前 health 秒回、`asr.ready=false`；可换网络/代理或复用已有 HF 缓存」。
-- **加载期 UI（本次复现顺带发现并修复）**：`/api/health` 在模型下载期间即返回 `status=ok`、`asr.ready=false`，旧前端会把右上角误报为「本地引擎 · 就绪」，用户此时点示例/麦克风会被服务端挂起等待（最多 240 秒）后报错。已修复：`web/js/engine.js` 区分 loading/error/ready（加载期显示「本地引擎 · 模型加载中…」+ 首次下载提示 toast，就绪后提示可开始同传）；`web/js/live.js` 在加载期对示例/上传/麦克风/PTT 先拦截并提示稍候重试（拍照翻译不依赖 Whisper，仍可用）；`server/asr.py` 启动日志明确提示首次会从镜像下载；README 同步说明。验证：`tools/loading_ui_check.py`（模拟 health 的 loading→ready→error 状态转换 + 拦截行为，输出见 `docs/LOADING_UI_CHECK.md`，5/5 通过）与 E2E 复跑（25/25，见 `docs/E2E_REPORT.md`）。
+- **加载期 UI（本次复现顺带发现并修复）**：`/api/health` 在模型下载期间即返回 `status=ok`、`asr.ready=false`，旧前端会把右上角误报为「本地引擎 · 就绪」，用户此时点示例/麦克风会被服务端挂起等待（最多 240 秒）后报错。已修复：`web/js/engine.js` 区分 loading/error/ready（加载期显示「本地引擎 · 模型加载中…」+ 首次下载提示 toast，就绪后提示可开始同传）；`web/js/live.js` 在加载期对示例/上传/麦克风/PTT 先拦截并提示稍候重试（拍照翻译不依赖 Whisper，仍可用）；`server/asr.py` 启动日志明确提示首次会从镜像下载；README 同步说明。验证：`tools/loading_ui_check.py`（模拟 health 的 loading→ready→error 状态转换 + 拦截行为，输出见 `docs/LOADING_UI_CHECK.md`，5/5 通过）、E2E 复跑（25/25，见 `docs/E2E_REPORT.md`）与降级探针复跑（F1 后端离线 / F3 麦克风被拒 均 PASS，见 `docs/DEGRADED_PROBES.md`）。
 - 复验用 8012 端口，与 8000 主服务并存；验证后已停止并清理（`_research/freshclone`、`_research/fresh_hf2`、`_research/fresh_hf` 均为被忽略目录，不在仓库内）。
 
 ## 10. 复现命令
