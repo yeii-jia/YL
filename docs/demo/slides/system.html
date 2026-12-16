@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>EchoWay · System</title>
+<link rel="stylesheet" href="slide.css">
+</head>
+<body>
+<div class="slide system-slide">
+  <div class="top-row">
+    <div class="kicker"><span class="dot"></span>03 <b>/</b> 怎么做到</div>
+    <div class="brand-mini">一路同声 <small>EchoWay</small></div>
+  </div>
+
+  <h2>一条<em>本机管线</em>，三种模态。</h2>
+  <p class="lead">不是把三个功能拼起来：同一条语音同时产出「看的字幕」与「听的声音」；同一张图片的文字进入同一套翻译与朗读。</p>
+
+  <div class="flow">
+    <div class="lane">
+      <div class="lane-label"><b>语音</b><span>Voice</span><span><i class="lang-dot yue"></i>粤 <i class="lang-dot pu" style="margin-left:8px"></i>普 <i class="lang-dot en" style="margin-left:8px"></i>EN</span></div>
+      <div class="node"><div class="n-t">🎙 麦克风 / 示例 / 上传</div><div class="n-d">自动聆听 + 静音断句 VAD<br>按住空格键说话</div></div>
+      <div class="arrow">→</div>
+      <div class="node local"><div class="n-t">本机 Whisper ASR <span class="tag">LOCAL</span></div><div class="n-d">faster-whisper · int8 CPU<br>粤 / 普 / 英 自动语言检测</div></div>
+      <div class="arrow">→</div>
+      <div class="node cloud"><div class="n-t">机器翻译 <span class="tag">MT</span></div><div class="n-d">MyMemory · 中文 ↔ English · 缓存<br>失败给出可读提示 · 本地模型可选</div></div>
+      <div class="arrow">→</div>
+      <div class="node cloud"><div class="n-t">Edge 神经语音 <span class="tag">TTS</span></div><div class="n-d">粤语 / 普通话 / English<br>多音色 · 可调语速</div></div>
+      <div class="arrow">→</div>
+      <div class="node"><div class="n-t">双语字幕 + 朗读</div><div class="n-d">原文 / 译文 / 耗时<br>大屏投屏 · 读屏播报</div></div>
+    </div>
+
+    <div class="lane">
+      <div class="lane-label"><b>图像</b><span>Vision</span><span>菜单 · 告示 · 幻灯片</span></div>
+      <div class="node"><div class="n-t">📷 拍照 / 上传图片</div><div class="n-d">茶餐厅菜单、英文告示<br>拖拽或选择文件</div></div>
+      <div class="arrow">→</div>
+      <div class="node local"><div class="n-t">本机 PP-OCR <span class="tag">LOCAL</span></div><div class="n-d">RapidOCR · 中英文检测识别<br>输出逐行坐标框</div></div>
+      <div class="arrow">→</div>
+      <div class="node cloud"><div class="n-t">逐行翻译 <span class="tag">MT</span></div><div class="n-d">同一套翻译管线<br>覆盖在图片上</div></div>
+      <div class="arrow">→</div>
+      <div class="node cloud"><div class="n-t">朗读全部 <span class="tag">TTS</span></div><div class="n-d">按「我的收听语言」<br>一键读出译文</div></div>
+      <div class="arrow">→</div>
+      <div class="node"><div class="n-t">可读 · 可听 · 可带走</div><div class="n-d">导出 Markdown 课堂笔记</div></div>
+    </div>
+  </div>
+
+  <div class="flow-note">
+    <span><i></i>音频 / 图片只在本机识别（不落盘、不上传）；待翻译 / 朗读文本发往在线服务</span>
+    <span class="c"><i></i>语音、图像、文本共用同一条翻译与朗读管线</span>
+    <span><i></i>无需任何 API Key · 一条命令 <code style="font-family:var(--mono);color:#ffe0c9">python app.py</code> 启动</span>
+  </div>
+
+  <div class="foot">
+    <span>实测（本机 CPU）：ASR 约 4–9s · 翻译 约 1–4s · TTS 约 1–3s；单句端到端 10–19s，全部显示在界面上</span>
+    <span class="repo">服务端：FastAPI · 前端：原生 HTML/CSS/JS，无构建、无 CDN</span>
+  </div>
+</div>
+</body>
+</html>

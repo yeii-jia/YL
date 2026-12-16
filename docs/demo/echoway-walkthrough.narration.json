@@ -1,0 +1,101 @@
+{
+  "profile": "walkthrough",
+  "scenes": [
+    {
+      "id": "title",
+      "text": "在香港的课堂里，粤语、普通话和英语，常常挤在同一句话里。我们做了「一路同声 EchoWay」，一个能听、能看、也能说的三语同传助手。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\1fe9a87dadafedce.mp3",
+      "start": 0.297,
+      "end": 13.187,
+      "dur": 11.98
+    },
+    {
+      "id": "problem",
+      "text": "内地来的同学听不懂粤语授课，国际交换生跟不上中英夹杂，听障同学更是没有实时字幕。现有工具要么复制粘贴，要么把整段录音上传云端，中英混说常常识别不稳，也很少面向无障碍。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\a1d3c6ff0aeff6fb.mp3",
+      "start": 13.187,
+      "end": 30.953,
+      "dur": 16.85
+    },
+    {
+      "id": "live",
+      "text": "打开网页，切到自动聆听。老师用粤语讲课，EchoWay 在本机做静音断句并实时识别，十几秒内，中英文双语字幕出现在屏幕上。每一句都标注了识别语言、来源，以及识别、翻译、朗读三个阶段的真实耗时。语音识别完全在本地完成，音频不会离开这台电脑；翻译和朗读才需要联网。每句话都可以点一下重听，换一种收听语言，朗读也就跟着换了。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\87a64873f7b9f832.mp3",
+      "start": 30.953,
+      "end": 63.562,
+      "dur": 31.44
+    },
+    {
+      "id": "listen",
+      "text": "我的收听语言选普通话，耳机里就会用普通话朗读；换成 English，就听到英文。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\7e6fa0c4bede09e7.mp3",
+      "start": 63.562,
+      "end": 71.609,
+      "dur": 6.98
+    },
+    {
+      "id": "en",
+      "text": "再点一段英文演讲。英文原句和中文译文同样实时出现，当前收听语言是 English，就用英文朗读；每一句的识别、翻译、朗读耗时，也都是本次请求的真实测量值。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\baa133dacc8b4dde.mp3",
+      "start": 71.609,
+      "end": 87.484,
+      "dur": 14.71
+    },
+    {
+      "id": "mixed",
+      "text": "遇到中英混说的课堂，像 large language model 和 real-time translation 这样的术语，也能完整识别并翻译，不会因为夹了英文就断掉。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\2a3102b45f0b9634.mp3",
+      "start": 87.484,
+      "end": 98.844,
+      "dur": 10.2
+    },
+    {
+      "id": "bigscreen",
+      "text": "点一下课堂大屏，字幕变成投屏模式，教室最后一排也看得清。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\2dc765f01bb6ca75.mp3",
+      "start": 98.844,
+      "end": 106.609,
+      "dur": 5.81
+    },
+    {
+      "id": "a11y",
+      "text": "听障和低视力同学可以放大字号、开启高对比，字幕区域支持读屏软件自动播报。下课前，一键导出双语课堂笔记。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\3322e847028976da.mp3",
+      "start": 106.609,
+      "end": 118.594,
+      "dur": 10.82
+    },
+    {
+      "id": "photo_menu",
+      "text": "还有菜单和告示。切到拍照翻译，选一张茶餐厅菜单：本机 OCR 框出每一行文字，逐行翻译成英文；点「全部朗读」，还能一次听完整份菜单。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\83215076beeaa61e.mp3",
+      "start": 118.594,
+      "end": 132.922,
+      "dur": 13.08
+    },
+    {
+      "id": "photo_notice",
+      "text": "英文告示也能反过来翻成中文，还可以选择中文、粤语或英文朗读。语音、图像和文字，共用同一条翻译与朗读管线。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\72d5582290e0d8e4.mp3",
+      "start": 132.922,
+      "end": 145.156,
+      "dur": 10.97
+    },
+    {
+      "id": "system",
+      "text": "技术上，EchoWay 用本机 Whisper 做粤、普、英识别，本机 PP-OCR 认字，在线机器翻译负责中英互译，Edge 神经语音负责朗读。全链路真实调用，不需要任何 API Key，按 README 一条命令就能跑起来。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\bc2f2d4e71fc2584.mp3",
+      "start": 145.156,
+      "end": 164.203,
+      "dur": 18.12
+    },
+    {
+      "id": "outro",
+      "text": "一路同声 EchoWay，让每一种语言，都被听见，也被看见。队伍一路，香港见。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\1e68346004edf9cf.mp3",
+      "start": 164.203,
+      "end": 173.125,
+      "dur": 7.37
+    }
+  ]
+}

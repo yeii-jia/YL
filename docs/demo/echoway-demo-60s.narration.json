@@ -1,0 +1,53 @@
+{
+  "profile": "short",
+  "scenes": [
+    {
+      "id": "title",
+      "text": "在香港的课堂里，粤语、普通话和英语常常混在一句话里。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\bcd58f3451a59b87.mp3",
+      "start": 0.344,
+      "end": 6.61,
+      "dur": 5.45
+    },
+    {
+      "id": "live",
+      "text": "这是一路同声 EchoWay。选一段粤语课堂示例，本机实时识别，十几秒内，中英双语字幕出现在屏幕上；每一句都显示真实的识别、翻译和朗读耗时。语音识别完全在本机完成，音频不出这台电脑。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\d5d36f80ebc37d18.mp3",
+      "start": 6.61,
+      "end": 25.782,
+      "dur": 18.12
+    },
+    {
+      "id": "en",
+      "text": "再点一段英文演讲。英文原句和中文译文同样实时出现，朗读用普通话播报；耗时都来自真实请求。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\7d257df41db4eb27.mp3",
+      "start": 25.782,
+      "end": 36.375,
+      "dur": 9.55
+    },
+    {
+      "id": "bigscreen",
+      "text": "一键投屏成大字号课堂字幕，听障和低视力同学也能用。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\604885e53aa08a00.mp3",
+      "start": 36.375,
+      "end": 43.469,
+      "dur": 5.23
+    },
+    {
+      "id": "photo",
+      "text": "还有拍照翻译。选一张茶餐厅菜单：本机 OCR 框出每一行，逐行翻译成英文，还能用语音读出来。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\9bb8a1bcfd2015bc.mp3",
+      "start": 43.469,
+      "end": 54.5,
+      "dur": 9.24
+    },
+    {
+      "id": "outro",
+      "text": "一路同声 EchoWay，让每一种语言都被听见、被看见。",
+      "audio": "H:\\jianqiao\\.cache\\demo\\narration\\08cb791c7170efaa.mp3",
+      "start": 54.5,
+      "end": 61.11,
+      "dur": 5.06
+    }
+  ]
+}

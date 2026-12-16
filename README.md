@@ -5,124 +5,250 @@
 
 在港校课堂、黑客松现场、茶餐厅和诊所里，**粤语、普通话、英语常常在同一句话里切换**。内地来港同学听不懂粤语授课，国际交换生跟不上中英夹杂，听障同学没有实时字幕，旅客看不懂菜单和告示。
 
-**一路同声 EchoWay** 把"听、看、说"合成一个闭环：现场说出的话，**本机**识别后立刻变成另一种语言的双语字幕，并用粤语 / 普通话 / English 神经语音读给你听；看不懂的菜单、告示、幻灯片，拍下来，**本机** OCR 后逐行翻译并朗读。它为大屏投屏与读屏软件而设计，也把每阶段的真实延迟显示在界面上。
+**一路同声 EchoWay** 把"听、看、说"合成一个闭环：现场说出的话，**本机**识别后变成另一种语言的双语字幕，并用粤语 / 普通话 / English 神经语音读给你听；看不懂的菜单、告示、幻灯片，拍下来，**本机** OCR 后逐行翻译并朗读。它为大屏投屏与读屏软件而设计，也把每阶段的真实延迟显示在界面上。
 
 > 不是"上传整段录音等云端返回"：语音识别在本机完成（音频不离开设备），字幕边听边出，朗读与翻译并行；拍照翻译走同一套翻译与朗读管线。
 
 ## 演示
 
-- 演示视频（1 分钟 · 核心功能）：`docs/demo/echoway-demo-60s.mp4`（待录制后补链接）
-- 演示视频（2–3 分钟 · 完整流程）：`docs/demo/echoway-walkthrough.mp4`（待录制后补链接）
-- GitHub Release：待发布
-- 演示流程脚本：`docs/DEMO_SCRIPT.md`
+| 材料 | 内容 | 链接 |
+|---|---|---|
+| 🎬 1 分钟核心功能（CP2） | 标题 → 粤语课堂 → 英文演讲 → 课堂大屏 → 菜单拍照翻译 → 结尾；1 分 01 秒 | [echoway-demo-60s.mp4](docs/demo/echoway-demo-60s.mp4) · 直链 `https://raw.githubusercontent.com/yeii-jia/YL/main/docs/demo/echoway-demo-60s.mp4` |
+| 🎬 2–3 分钟完整流程（CP3） | 12 个场景，含自动聆听、切换收听语言、英/混说、大屏、无障碍、菜单/告示拍照翻译、架构与结尾；2 分 53 秒 | [echoway-walkthrough.mp4](docs/demo/echoway-walkthrough.mp4) · 直链 `https://raw.githubusercontent.com/yeii-jia/YL/main/docs/demo/echoway-walkthrough.mp4` |
+| 📝 旁白字幕 | 两版视频的 `.srt` 字幕与旁白时间轴 | [60s.srt](docs/demo/echoway-demo-60s.srt) · [walkthrough.srt](docs/demo/echoway-walkthrough.srt) |
+| 🖼️ 界面截图 | 9 张 E2E 实拍 + 3 张降级探针截图 + 录屏关键帧 | [docs/screenshots/](docs/screenshots/) · [docs/screenshots/demo/](docs/screenshots/demo/) |
+| 📜 录制脚本 | 每场景画面/旁白/操作与录制方法 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
+| 🏷️ GitHub Release | `v1.0.0` 发布说明与附件 | `https://github.com/yeii-jia/YL/releases/tag/v1.0.0` |
+
+视频由 `tools/record_demo.py` 自动录制：Playwright 驱动真实 Chrome 打开真实服务，输入为**真实示例音频**（1 分钟版点示例按钮；完整版用 Chrome 假麦克风注入 `samples/wav/lecture_yue.wav` 模拟现场讲话），旁白为 edge-tts 神经语音，烧录中文字幕。所有识别、翻译、朗读、OCR 都是真实调用，无写死结果；视频中显示的耗时均来自当次请求。
+
+> 本项目是**本地单机应用**（`python app.py` 后浏览器打开 `http://127.0.0.1:8000`），未部署公网在线 Demo；评审可通过视频看到真实运行，也可以按下方"快速开始"一条命令在本机复跑。`docs/E2E_REPORT.md`、`docs/EVALUATION.md` 与 `tools/` 脚本给出可复现的验证证据。
 
 ## 核心功能
 
 | 功能 | 说明 |
 |---|---|
-| 🎙️ 实时同传 | 麦克风连续聆听（自动断句）/ 按住说话 / 上传音频 / 一键示例；本机 Whisper 识别粤·普·英 |
-| 🌐 双语字幕 | 每句显示原文 + 译文（中文 ↔ English），标注语言、置信度与各阶段耗时 |
-| 🔊 神经朗读 | 用"我的收听语言"（粤语 / 普通话 / English）的神经音色朗读，音色可选、可调语速 |
-| 🖼️ 拍照翻译 | 上传/拍摄菜单、告示、幻灯片 → 本机 PP-OCR 框选每行 → 逐行翻译并覆盖在图上 → 朗读译文 |
-| 📺 课堂大屏 | 一键全屏大字幕投屏，双行对照，自动跟随最新一句 |
-| ♿ 无障碍 | 大字号、高对比、aria-live 读屏播报、空格键说话、Esc 退出、全部语音配文字 |
-| 📝 课堂笔记 | 一键导出双语笔记（Markdown / TXT），浏览器本地保存历史会话 |
-| ⏱️ 延迟仪表 | 实时显示 ASR / 翻译 / TTS / 端到端毫秒数，不把等待藏起来 |
-| 🔒 隐私优先 | 音频与图片只在本机处理、不落盘；仅翻译文本发送到翻译服务（支持本地回退） |
+| 🎙️ 实时同传 | 麦克风连续聆听（静音约 0.9s 自动断句，单段最长 7s）/ 按住说话 / 上传音频 / 一键示例；本机 Whisper 识别后出双语字幕 |
+| 🌐 双语字幕 | 每句显示原文 + 译文（中文 ↔ English），标注识别语言与来源（麦克风/示例/上传），显示 ASR / 翻译 / 朗读 / 端到端耗时（来自 API 实测） |
+| 🔊 神经朗读 | 按"我的收听语言"（粤语 / 普通话 / English）与所选音色朗读；可调语速；每句可重播；首次点击后浏览器才允许自动播放 |
+| 🖼️ 拍照翻译 | 上传/拖入/拍摄菜单、告示、幻灯片 → 本机 RapidOCR（PP-OCR 模型）逐行识别 → 逐行翻译并覆盖在图上 → 按收听语言朗读（"朗读全部"） |
+| 📺 课堂大屏 | 一键全屏大字幕投屏，双行对照，自动跟随最新一句；`Esc` 或按钮退出 |
+| ♿ 无障碍 | 字幕字号 ±（90%–140%，大屏 86%–128%）、高对比模式、`aria-live` 读屏播报、`role=log` 字幕流、空格键说话、Tab 焦点可见、全部语音配文字、移动端 390×844 无横向溢出 |
+| 📝 课堂笔记 | 一键导出双语笔记（`echoway-captions.txt`，Markdown 文本含时间戳）；会话历史存 `localStorage`，刷新可回看 |
+| ⏱️ 延迟仪表 | 每句显示 ASR / MT / TTS / 端到端真实耗时（命中缓存时标"缓存"），不隐藏等待 |
+| 🔒 隐私优先 | 音频与图片只在本机识别、不落盘、不离开设备；仅待翻译文本发往 MyMemory、待朗读文本发往 edge-tts；无 API Key、无数据库；服务端仅内存缓存音频（20 分钟） |
+| 🧯 降级与容错 | 翻译失败仍显示原文并标注可重试；TTS 失败不阻塞字幕；后端离线时页面给出中文提示与重试；所有错误有可读中文信息 |
 
-## 运行
+## 快速开始
 
-> 目标环境：Windows / macOS / Linux，Python 3.10+，首次运行需联网下载模型（约 0.5–1 GB）与依赖。  
-> 详细步骤见下方"快速开始"，常见问题见"排障"。
-
-### 1. 安装
+> 环境：Windows 10/11（主要验证环境）、macOS / Linux，Python 3.10+（开发环境 3.12.10），可联网。  
+> 首次运行会下载 Whisper `small` 模型（约 460MB，自动优先走 `hf-mirror.com` 镜像）与 Python 依赖。
 
 ```powershell
-# 进入仓库
+# 1) 进入仓库并（推荐）建虚拟环境
 cd YL
-
-# （推荐）创建虚拟环境
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1     # macOS/Linux: source .venv/bin/activate
+.\.venv\Scripts\Activate.ps1        # macOS/Linux: source .venv/bin/activate
 
-# 安装依赖
+# 2) 安装依赖
 pip install -r requirements.txt
-```
 
-### 2. 启动
-
-```powershell
+# 3) 启动（首次约 10–20 秒加载模型；随后常驻）
 python app.py
 ```
 
-首次启动会自动加载/下载本机语音识别模型（faster-whisper Whisper，默认 `small`，int8 CPU），随后在浏览器打开：
+浏览器打开 **http://127.0.0.1:8000** 。  
+`app.py` 一个入口同时提供 API 与前端静态页（`web/` 缺失时会显示占位页，可只当 API 用）。健康检查：`GET http://127.0.0.1:8000/api/health`。
 
-**http://127.0.0.1:8000**
+### 可配置环境变量（常用）
 
-> 国内网络如 Hugging Face 下载缓慢，启动脚本会自动优先使用镜像 `https://hf-mirror.com`；也可手动设置 `HF_ENDPOINT`。
-> 想换更小/更大的模型：设置环境变量 `ECHOWAY_ASR_MODEL=base|small|medium`。
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `PORT` | `8000` | 服务端口（`HOST` 默认 `127.0.0.1`） |
+| `ECHOWAY_ASR_MODEL` | `small` | `base`（更快、质量差）/ `small` / `medium`；模型缓存在 `~/.cache/huggingface`，**仓库内不含权重** |
+| `ECHOWAY_ASR_DEVICE` / `ECHOWAY_ASR_COMPUTE` | `cpu` / `int8` | 有 GPU 时可改 `cuda` / `float16`（未做基准） |
+| `ECHOWAY_LOCAL_MT=1` | 关 | 启用本地 Marian 翻译回退（仅 `zh→en` 有本机缓存模型；另需 `pip install -r requirements-local-mt.txt`，**默认关闭**，见 `docs/EVALUATION.md §4.3`） |
+| `ECHOWAY_TRANSLATE_PROVIDER` | `auto` | `mymemory`（默认链）/ `local` / `auto` |
+| `HF_ENDPOINT` | 自动 | Hugging Face 镜像；不设置时启动脚本探测 `huggingface.co` 不可达则用 `https://hf-mirror.com` |
 
-### 3. 体验
+### 体验路径（约 2 分钟）
 
-- 打开后点击左侧 **「示例：粤语课堂」/「示例：English lecture」**，或直接点麦克风说话，几秒内即可看到双语字幕与朗读。
-- 点右上角 **「课堂大屏」** 进入投屏大字幕；`Esc` 退出。
-- 切到 **「拍照翻译」**，上传/选择示例菜单或告示，查看 OCR 框与逐行译文。
-- 点左下角 **「导出笔记」** 下载 Markdown 双语课堂记录。
+1. 打开首页，等右上角状态变为 **「本地引擎 · 就绪」**（`GET /api/health` 秒回，模型后台加载）。
+2. 点左侧 **「示例：粤语课堂」**（或 **「English lecture」/「中英混说」**），数秒后出现双语字幕与耗时；也可直接点麦克风开始说话（首次会请求麦克风权限）。
+3. 切 **「我的收听语言」** 为 粤语 / 普通话 / English，点字幕上的重播按钮听对应音色。
+4. 点右上角 **「课堂大屏」** 投屏；`Esc` 退出。
+5. 切到 **「拍照翻译」**，点"中文菜单示例 / 英文告示示例"或上传图片，看 OCR 框、逐行译文与"朗读全部"。
+6. 回首页调字号/高对比，点 **「导出笔记」** 下载 `echoway-captions.txt`。
+
+### 五分钟复验（评审/队友）
+
+```powershell
+# 终端 1：启动服务（保持运行）
+python app.py
+
+# 终端 2：
+python server/smoke_test.py        # 后端 48 项冒烟（约 90–120s）
+python tools/ui_e2e.py             # Playwright 真实浏览器端到端 25 项（约 3–5 分钟），产出 docs/E2E_REPORT.md + 截图
+python tools/a11y_audit.py         # 无障碍静态审计（桌面 3 视图 + 移动端 3 视图），产出 docs/A11Y_REPORT.md
+python tools/state_probes.py       # 降级探针：后端离线 / 麦克风权限被拒（真实浏览器拦截），产出 docs/DEGRADED_PROBES.md
+python tools/record_demo.py --profile short        # 1 分钟演示（需已装 playwright + ffmpeg）
+python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
+```
+
+> 录屏前置：`python -m playwright install chromium ffmpeg`（或已有本机 Chrome；脚本使用 `channel="chrome"`）。
+
+## 实测性能与取舍（如实记录）
+
+硬件：AMD Ryzen 7 7735H（8 核 16 线程，无独显）、15.2 GB 内存、Windows 11、Python 3.12.10；模型：Whisper `small` int8 CPU、RapidOCR（PP-OCR ONNX，CPU）、MyMemory 翻译、edge-tts。完整分项数据、随机样本、长尾/并发与失败路径见 [`docs/EVALUATION.md`](docs/EVALUATION.md) 与 [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md)。
+
+| 环节 | 实测（本机） | 说明 |
+|---|---|---|
+| ASR（Whisper small, CPU int8） | 约 **5.3–8.8s** / 10–12s 音频；服务内 3.5–6.0s；RTF **0.28–0.85** | `base` 快 2–3 倍但粤语/混说质量明显下降，故默认 `small` |
+| 翻译（MyMemory，带内存缓存） | **0.7–1.1s** 常态；长尾 **5.7s**；缓存命中 **3–5ms** | 匿名额度有限；本地 NMT 回退质量不达标，**默认关闭** |
+| TTS（edge-tts，7 个音色） | **1.2–2.4s** 常态；长尾 **6.6s**；缓存命中 **4–5ms** | 语音合成不阻塞字幕展示 |
+| OCR（RapidOCR） | 菜单 1080×1640 **1.5–3.1s**；告示 1280×960 **1.6–3.0s** | 干净样张，13 行 / 6 行全置信度识别 |
+| 后端单请求 `/api/utterance` | **5.6–8.4s**（空闲）；**11.2–18.1s**（并发/冷启动） | 含 ASR+翻译+TTS |
+| 后端单请求 `/api/image/translate` | **9.5–14.0s**（含 TTS）；仅 OCR+翻译/缓存命中 **1.6–10s** | 菜单 13 行、告示 6 行 |
+| 用户视角端到端（开口/点示例 → 字幕+语音） | 约 **10–19s/句** | 含前端静音断句（约 1.2–1.5s）与渲染/播放缓冲；E2E 主流程记录 11.9s / 7.7s/句（14:31 复跑，见 E2E_REPORT） |
+
+**关于"单句端到端 ≤3.5s"的目标**：当前实现**未达到**。原因：① Whisper 整段批处理，10–12s 音频在 8 核 CPU 上单项就要 3.4–8.8s，流式增量解码未实现；② 翻译串行在 ASR 之后（MyMemory 0.8–1.1s 常态、长尾 5.7s）；③ TTS 在译文之后（1.2–2.4s、长尾 6.6s）；④ 无 GPU，`base` 速度换质量不可接受。已做的缓解：字幕先于 TTS 展示、三级内存缓存、一次往返的同传端点、模型 `small` int8 调优。详见 `docs/EVALUATION.md §7.3`，我们选择把真实数字放在界面和文档里，而不是把目标写成已达。
 
 ## 技术栈
 
 | 层 | 选型 | 说明 |
 |---|---|---|
-| 语音识别 ASR | [faster-whisper](https://github.com/SYSTRAN/faster-whisper)（CTranslate2，Whisper `small`，int8） | 本机 CPU 推理，支持粤/普/英，自动语言检测 |
-| 机器翻译 MT | MyMemory 神经翻译 API（主）+ 本地 Marian/OPUS 模型（回退） | 带内存缓存与降级链，文本长度分句 |
-| 语音合成 TTS | [edge-tts](https://github.com/rany2/edge-tts)（微软 Edge Neural TTS） | 粤语 `zh-HK`、普通话 `zh-CN`、英语 `en-US/en-GB` 多音色 |
-| 图像 OCR | [RapidOCR](https://github.com/RapidAI/RapidOCR)（PP-OCR ONNX） | 本机中英文检测 + 识别，输出坐标框 |
-| 后端 | Python 3.12 · FastAPI · Uvicorn | 单进程，零数据库；内存缓存音频 |
-| 前端 | 原生 HTML / CSS / ES Modules，无构建步骤、无 CDN 依赖 | 单页应用，浏览器直接运行，离线可用（TTS/翻译除外） |
-| 测试 | Playwright（端到端 + 录屏）、Python 脚本冒烟测试 | 见 `tools/` |
+| 语音识别 ASR | [faster-whisper](https://github.com/SYSTRAN/faster-whisper)（CTranslate2，Whisper `small`，int8） | 本机 CPU 推理；粤/普/英语音转写（粤/普输出中文；**不支持强制 `yue` 标签**，见 `EVALUATION.md §3.3`）；VAD + 静音断句 |
+| 机器翻译 MT | [MyMemory](https://mymemory.translated.net/) 在线翻译 API（主）+ 可选本地 Marian/OPUS 回退（默认关） | 内存缓存 + 分句 + 降级链；不把原文冒充译文 |
+| 语音合成 TTS | [edge-tts](https://github.com/rany2/edge-tts)（微软 Edge Neural TTS） | 7 个音色：粤 `zh-HK-HiuGaai/WanLung`、普 `zh-CN-Xiaoxiao/Yunxi`、英 `en-US-Aria/Guy`、`en-GB-Sonia`；语速可调 |
+| 图像 OCR | [RapidOCR](https://github.com/RapidAI/RapidOCR)（PP-OCR ONNX 模型） | 本机中英文检测 + 识别，输出框坐标；逐行合并 |
+| 后端 | Python 3.12 · FastAPI · Uvicorn | 单进程、零数据库；内存音频/翻译/TTS 缓存 |
+| 前端 | 原生 HTML / CSS / ES Modules，无构建步骤、无 CDN 依赖 | 单页应用；离屏 Canvas 画框；无框架 |
+| 测试与录制 | Playwright（Chromium，本机 Chrome）、Python 冒烟脚本 | `tools/` 与 `server/smoke_test.py` |
+
+## 架构与数据流
+
+```
+麦克风/示例/上传音频 ──► /api/utterance ──► 本机 Whisper ASR（VAD 断句）
+                                                 │ 原文（中文或英文）
+                                                 ▼
+                                          MyMemory 翻译（缓存）
+                                                 │ 译文
+                                                 ▼
+                          edge-tts 朗读（按收听语言）──► /api/audio/{id}
+                                                 │
+                                                 ▼
+                         前端字幕卡 / 课堂大屏 / 导出笔记 / localStorage
+
+图片 ──► /api/image/translate ──► 本机 RapidOCR ──► 逐行翻译 ──► 逐行 TTS
+```
+
+契约见 [`docs/API.md`](docs/API.md)：`GET /api/health`、`POST /api/asr`、`POST /api/translate`、`POST /api/tts`、`POST /api/utterance`、`POST /api/image/translate`、`GET /api/audio/{id}`（另有 `DELETE /api/audio/{id}`）。所有错误统一返回 `{"error":{"code","message"}}` 中文可读信息。
+
+## 隐私与数据流（明确边界）
+
+| 数据 | 是否离开本机 | 存储 |
+|---|---|---|
+| 麦克风/上传音频 | **不**（ASR 本机推理；音频不发送到任何云端） | 仅服务端内存缓存 ≤20 分钟（供重播/流式取回），不落盘；不上传存储 |
+| 图片 | **不**（OCR 本机推理；原图不发送到云端） | 不落盘；页面内存预览；刷新即清 |
+| 待翻译文本（ASR 原文或 OCR 行文本） | **是** → MyMemory 翻译 API | 服务端内存缓存（24h，按文本哈希）；可选本地 MT 回退（默认关） |
+| 待朗读文本（原文或译文） | **是** → edge-tts 神经语音服务 | 服务端内存缓存（1h，按文本+音色+语速） |
+| 字幕历史 | 否 | 仅浏览器 `localStorage`，可"清空"一键删除 |
+| 任何 API Key | — | **无需任何 Key**；仓库无密钥、无模型权重 |
+
+即：**"能离线"仅限识别与 OCR 环节**（ASR 本机、OCR 本机）；翻译与朗读需联网（MyMemory / edge-tts）。断网时字幕仍会以原文出现并标注翻译不可用（`docs/EVALUATION.md §4.4` 为单测模拟，真实断网演练未做）。服务端为本地单进程，默认只监听 `127.0.0.1`。
 
 ## 目录结构
 
 ```
 YL/
-├─ app.py                 # 启动入口（python app.py）
-├─ requirements.txt
-├─ server/                # FastAPI 后端与模型管线
-│  ├─ app.py              # 路由、静态资源、错误处理
-│  ├─ asr.py              # faster-whisper 本机识别
-│  ├─ translate.py        # 翻译（MyMemory + 本地回退 + 缓存）
-│  ├─ tts.py              # edge-tts 神经语音合成
-│  ├─ ocr.py              # RapidOCR 文字识别
-│  └─ config.py           # 配置、音色表
-├─ web/                   # 前端单页应用（静态资源）
-├─ samples/               # 内置示例音频（粤/普/英）与示例图片（菜单/告示）
-├─ docs/                  # 产品说明、API 契约、架构、分工、演示脚本、截图
-├─ tools/                 # 示例生成/录屏/冒烟测试等脚本
-└─ README.md
+├─ app.py                  # 启动入口（python app.py → 8000）
+├─ requirements.txt        # 运行依赖
+├─ requirements-local-mt.txt  # 可选：本地 Marian 翻译回退（默认不装）
+├─ server/                 # FastAPI 后端与模型管线
+│  ├─ app.py               # 路由、静态资源、错误处理
+│  ├─ asr.py               # faster-whisper 本机识别（VAD/静音切段/语言检测）
+│  ├─ translate.py         # MyMemory + 可选本地回退 + 缓存
+│  ├─ tts.py               # edge-tts 神经语音
+│  ├─ ocr.py               # RapidOCR 文字识别
+│  ├─ audio_store.py       # 内存音频缓存
+│  ├─ config.py            # 配置、音色表、上限
+│  └─ smoke_test.py        # 后端 48 项冒烟
+├─ web/                    # 前端单页应用（无构建）
+│  ├─ index.html · styles.css
+│  └─ js/ (app, live, photo, audio, api, store, ui, engine, util)
+├─ samples/                # 示例音频（粤/普/英/混说 mp3+wav）与图片（菜单/告示）+ README + gen_samples.py
+├─ docs/                   # 产品、API、评测、验收、演示、团队、截图与视频
+│  ├─ PRODUCT.md · API.md · FEASIBILITY.md · EVALUATION.md
+│  ├─ E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md
+│  ├─ demo/ (两版 mp4 + srt + 旁白 json + slides/)
+│  └─ screenshots/ (E2E 实拍 + demo 关键帧)
+├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py
+└─ README.md · LICENSE
 ```
 
-## 设计要点与取舍
+## 测试与验收证据
 
-- **为什么不做"云端大模型一把梭"**：评审看重延迟与真实可用。我们把 ASR 放在本机（隐私 + 稳定 + 免 API Key），翻译用带缓存的服务并保留本地回退，TTS 用低延迟神经音色；界面如实展示每段耗时。
-- **粤语与普通话**：两者共享书面中文，EchoWay 以「中文 + English」双语字幕呈现，并按用户选择的收听语言（粤语 / 普通话 / English）用对应神经音色朗读。语音识别对粤语/普通话均返回中文文本（Whisper 可能标注为 `zh`；界面语言标签按实际检测结果展示）。
-- **混说**：ASR 以句为单位做语言检测，英文术语保留原文并进入翻译上下文；示例音频包含真实的中英混说课堂片段。
-- **失败不阻塞**：翻译失败仍显示原文；TTS 失败不阻塞字幕；任一引擎未就绪时 `/api/health` 明确标注，界面给出中文提示与重试。
-- **本地处理**：音频/图片不落盘，内存缓存 15 分钟；浏览历史存 `localStorage`，可一键清除。
+| 证据 | 结果 | 来源 |
+|---|---|---|
+| 后端冒烟 | **48/48 通过** | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2` |
+| 浏览器端到端 E2E | **25/25 通过**（真实 Chrome + 真实服务 + 假麦克风 + 真实模型） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
+| 无障碍静态审计 | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动） | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
+| 降级探针 | **离线态 / 无麦克风权限 均给出可读提示与替代路径**（真实浏览器拦截模拟） | [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) · `docs/screenshots/10–12` |
+| 延迟与质量实测 | ASR/MT/TTS/OCR/端到端分项、样本、长尾、并发、错误路径 15/15 | [`docs/EVALUATION.md`](docs/EVALUATION.md) |
+| 选型与可行性 | 模型对比、网络限制、本地 MT 实验、最终配置 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) |
+| 验收清单逐项状态 | A–G 共 30+ 项，含证据与未完成项 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) |
+| 演示视频 | 1 分钟（1:01）与完整流程（2:53），含旁白与中文字幕 | `docs/demo/` · 脚本 [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) |
+| 真实用户测试 | **尚未进行**（D2 计划，已明确标注；不虚构） | `docs/DEMO_SCRIPT.md §D` |
 
-## 团队与分工
+## 已知限制（不藏）
 
-- 人类成员与 Agent Teams 分工见 [`docs/TEAM.md`](docs/TEAM.md)。
-- 产品定义见 [`docs/PRODUCT.md`](docs/PRODUCT.md)，接口契约见 [`docs/API.md`](docs/API.md)。
-- 实测性能数据与选型记录见 `_research/FEASIBILITY.md`（本地研究记录）与 README 末尾性能表。
+- **延迟**：当前 10–19s/句，未达 ≤3.5s 目标（原因与缓解见上；无 GPU、批处理 ASR、串行翻译/TTS）。
+- **粤语识别**：Whisper `small` 对粤语口语做书面化中文转写（丢部分方言字/语气词），混说偶有错字；不能强制 `yue` 标签；`large` 系列未评估。
+- **翻译**：依赖 MyMemory（无 SLA、匿名额度有限、长尾 5.7s）；本地 NMT 默认关闭（质量差、en→zh 模型未缓存）；离线翻译不可用。
+- **TTS**：依赖 edge-tts 上游接口，可能变动/受网络影响；首次自动播放需用户交互触发。
+- **OCR**：只验证了干净样张（Rise 打印体）；手写、低对比、旋转/透视未验证；不支持 PDF/多页。
+- **部署形态**：本地单机单进程（无多 worker、无并发压测、无公网托管 Demo）；视频为真实运行录屏证据。
+- **未验证**：真机 Safari/iOS/Android、真实断网演练（页面离线态与麦克风拒绝已由真实浏览器探针验证；翻译/TTS 降级为单测模拟）、真实用户测试（D2 计划）。
+- **环境**：主要验证 Windows 11 + Chrome；macOS/Linux 未实机跑全量测试（脚本为跨平台 Python）。
+
+## 设计取舍
+
+- **为什么 ASR 放本机**：隐私（音频不出设备）+ 稳定（不依赖云端额度）+ 无 Key；代价是 CPU 延迟，我们如实展示而非隐藏。
+- **为什么翻译/TTS 走在线**：本机 NMT 质量不足以支撑演示（`EVALUATION §4.3`），edge-tts 的音质/延迟远好于离线 TTS；因此明确告知"翻译/朗读文本会发往在线服务"。
+- **为什么是原生前端**：无构建、无依赖、离线可开；录屏与审计脚本可直接点 `data-testid`，验收可复现。
+- **为什么逐个阶段显示耗时**：把等待变成可解释的工程数据；缓存、失败、降级都显式呈现（"缓存""TTS 不可用""翻译暂不可用·重试"）。
+- **为什么大量自动化验收**：E2E 25 项、a11y 6 视图、smoke 48 项、视频抽帧 OCR 核对，全部脚本可复跑，供评审核验而非口头声明。
+
+## 团队与协作方式
+
+4 人队伍「一路」：叶佳宇（队长）、杨志翔、陈家泰、郭弘翔（学校/职责见 [`docs/TEAM.md`](docs/TEAM.md)）。
+本次线上初赛采用 **Agent Teams + 人类验收** 的协作方式：Lead agent 负责产品定义/契约/集成/验收/录屏/文档；`pipeline` agent 负责后端与模型管线（`server/`、评测）；`frontend` agent 负责单页应用（`web/`）；人类成员负责选题判断、真实故事与素材、DX、验收与路演。详细分工、写范围与三天节奏见 [`docs/TEAM.md`](docs/TEAM.md)。
+
+## 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/PRODUCT.md`](docs/PRODUCT.md) | 问题、用户、方案、功能、指标与边界 |
+| [`docs/API.md`](docs/API.md) | 全部端点、请求/响应、错误码、时限 |
+| [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) | 模型选型、环境与网络、ASR/MT/TTS/OCR 可行性、最终配置 |
+| [`docs/EVALUATION.md`](docs/EVALUATION.md) | 实测数据：ASR/翻译/TTS/OCR/端到端延迟、错误 15/15、已知限制、干净副本验证 |
+| [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) | Playwright E2E 25 项结果与截图 |
+| [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) | 无障碍审计结果（对比度/键盘/移动端） |
+| [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) | 降级探针：后端离线 / 无麦克风权限的真实浏览器验证 |
+| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收清单 A–G 逐项勾选与证据 |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 两版视频逐场景脚本、旁白稿、录制与核验方法 |
+| [`docs/TEAM.md`](docs/TEAM.md) | 人类成员、Agent 分工、三天节奏 |
 
 ## 排障
 
-- **首次启动慢**：需下载 Whisper 模型（`small` 约 460MB）与依赖；后续启动会命中本机缓存（`~/.cache/huggingface`）。
-- **麦克风无权限**：浏览器地址栏允许麦克风；或改用「示例」/「上传音频」。
-- **翻译报错/超限**：MyMemory 匿名额度有限；可设置 `ECHOWAY_TRANSLATE_PROVIDER=local` 使用本地 NMT，或稍后重试（会命中缓存）。
-- **TTS 无声音**：检查系统音量与浏览器自动播放策略（首次交互后才会允许播放）；可切换音色或点击字幕上的重播按钮。
-- **国内网络**：Hugging Face 不可直连时默认走 `hf-mirror.com`；`edge-tts` 与 MyMemory 需可访问对应服务。
+- **首次启动慢 / 卡在加载模型**：首次需下载 `small` 约 460MB；查看终端日志，或设置 `HF_ENDPOINT=https://hf-mirror.com`。加载完成前 `GET /api/health` 已可秒回（`asr.ready=false`）。
+- **端口被占用**：`PORT=8010 python app.py`；或结束占用 8000 的旧进程。
+- **麦克风无权限**：地址栏允许麦克风；或改用「示例」/「上传音频」。
+- **翻译报错/超限**：MyMemory 匿名额度有限；稍后重试（命中缓存），或 `ECHOWAY_LOCAL_MT=1` 启用本地回退（仅 zh→en，需安装 `requirements-local-mt.txt`）。
+- **TTS 无声音**：检查系统音量与浏览器自动播放策略（首次交互后才允许播放）；可切换音色或点字幕重播。
+- **国内网络**：Hugging Face 自动走 `hf-mirror.com`；`edge-tts` 与 MyMemory 需要可访问对应服务。
+- **录屏失败**：`pip install playwright` 后执行 `python -m playwright install chromium ffmpeg`；确保 8000 服务已就绪且没有其它重负载任务（并发会拉长 ASR，视频里如实体现）。
 
-## License
+## 许可与致谢
 
-MIT
+本项目代码以 MIT 许可发布（见 [`LICENSE`](LICENSE)）。使用的开源组件与在线服务：faster-whisper / CTranslate2（MIT）、Whisper（MIT）、RapidOCR（Apache-2.0）与 PP-OCR 模型（Apache-2.0）、edge-tts（LGPL-3.0）、FastAPI / Uvicorn / Pydantic（MIT/BSD）、Playwright（Apache-2.0）、MyMemory 翻译（按其服务条款）、Microsoft Edge 神经语音（经 edge-tts）。示例音频由 `samples/gen_samples.py` 调用 edge-tts 生成/裁剪，示例图片由脚本绘制；详见 `samples/README.md`。
