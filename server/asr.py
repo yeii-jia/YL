@@ -117,7 +117,7 @@ def _load_model() -> None:
         _state.started_at = time.time()
         t0 = time.perf_counter()
         try:
-            log.info("正在加载 Whisper 模型：%s（device=%s, compute_type=%s, cpu_threads=%s）…",
+            log.info("正在加载 Whisper 模型：%s（device=%s, compute_type=%s, cpu_threads=%s）；若本机无缓存会先从镜像下载约 460MB，首次可能需数分钟到十几分钟…",
                      config.ASR_MODEL, config.ASR_DEVICE, config.ASR_COMPUTE, config.ASR_CPU_THREADS)
             model = WhisperModel(
                 config.ASR_MODEL,

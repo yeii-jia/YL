@@ -1,5 +1,5 @@
 {
-  "time": "2026-12-16 14:31:08",
+  "time": "2026-12-16 16:22:48",
   "base_url": "http://127.0.0.1:8000",
   "passed": 25,
   "total": 25,
@@ -26,7 +26,7 @@
       "id": "B1",
       "name": "粤语示例 → 中文原文 + 英文译文字幕",
       "ok": true,
-      "detail": "11.9s; count=1 text=\"yone. Welcome to today's AI class. Today, we will explore together how to use speech and images to help everyone overcome language barriers.\\nASR 9.3s\\n·\\nMT 缓存\\n·\\nTTS 2.2s\\n·\\n端到端 11.6s\""
+      "detail": "14.7s; count=1 text=\"yone. Welcome to today's AI class. Today, we will explore together how to use speech and images to help everyone overcome language barriers.\\nASR 9.3s\\n·\\nMT 缓存\\n·\\nTTS 5.0s\\n·\\n端到端 14.3s\""
     },
     {
       "id": "B7",
@@ -38,7 +38,7 @@
       "id": "B2",
       "name": "English 示例 → 英文原文 + 中文译文",
       "ok": true,
-      "detail": "count=2 text='l explore how voice and vision models can help students follow a multilingual class.\\n\\n中文\\n大家好，早上好！欢迎参加今天的研讨会。在本节课中，我们将探讨语音和视觉模型如何帮助学生跟上多语种课堂的进度。\\nASR 7.7s\\n·\\nMT 缓存\\n·\\nTTS 缓存\\n·\\n端到端 7.7s'"
+      "detail": "count=2 text='xplore how voice and vision models can help students follow a multilingual class.\\n\\n中文\\n大家好，早上好！欢迎参加今天的研讨会。在本节课中，我们将探讨语音和视觉模型如何帮助学生跟上多语种课堂的进度。\\nASR 7.0s\\n·\\nMT 缓存\\n·\\nTTS 4.4s\\n·\\n端到端 11.4s'"
     },
     {
       "id": "B4",
@@ -98,7 +98,7 @@
       "id": "C1",
       "name": "中文菜单示例：OCR ≥4 行 + 英文译文",
       "ok": true,
-      "detail": "3.0s; lines=13 text='N\\nSoup of the Day $15\\n12\\n\\n热饮·冻饮·外卖自取\\n\\nEN\\nHot Drinks • Cold Drinks • Takeout Pick-up\\n13\\n\\n货币单位：港币HKD\\n\\nEN\\nCurrency Unit: Hong Kong Dollar (HKD)'"
+      "detail": "17.6s; lines=13 text='N\\nSoup of the Day $15\\n12\\n\\n热饮·冻饮·外卖自取\\n\\nEN\\nHot Drinks • Cold Drinks • Takeout Pick-up\\n13\\n\\n货币单位：港币HKD\\n\\nEN\\nCurrency Unit: Hong Kong Dollar (HKD)'"
     },
     {
       "id": "C2",
@@ -122,13 +122,13 @@
       "id": "E1",
       "name": "导出笔记触发下载且内容非空",
       "ok": true,
-      "detail": "name=echoway-captions.txt bytes=846 head='# 一路同声 EchoWay · 同传笔记\\n\\n- 导出时间：2026-12-16 14:31:01\\n- 记录句数：2 句\\n- 我的收听语言：普通话（普通话 · '"
+      "detail": "name=echoway-captions.txt bytes=847 head='# 一路同声 EchoWay · 同传笔记\\n\\n- 导出时间：2026-12-16 16:22:43\\n- 记录句数：2 句\\n- 我的收听语言：普通话（普通话 · '"
     },
     {
       "id": "E2",
       "name": "清空按钮清空字幕",
       "ok": true,
-      "detail": "cards 2->0; text_len 574->0"
+      "detail": "cards 2->0; text_len 577->0"
     },
     {
       "id": "G1",
@@ -156,6 +156,6 @@
     }
   ],
   "notes": [
-    "latency_caption=11.93s"
+    "latency_caption=14.72s"
   ]
 }

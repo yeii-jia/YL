@@ -74,7 +74,7 @@ python app.py
 
 ### 体验路径（约 2 分钟）
 
-1. 打开首页，等右上角状态变为 **「本地引擎 · 就绪」**（`GET /api/health` 秒回，模型后台加载）。
+1. 打开首页，等右上角状态变为 **「本地引擎 · 就绪」**（`GET /api/health` 秒回、模型后台加载；首次无缓存时先显示 **「本地引擎 · 模型加载中…」** 并提示正在下载约 460MB，就绪后自动变为「就绪」；加载期间「拍照翻译」可用，语音同传会提示稍候）。
 2. 点左侧 **「示例：粤语课堂」**（或 **「English lecture」/「中英混说」**），数秒后出现双语字幕与耗时；也可直接点麦克风开始说话（首次会请求麦克风权限）。
 3. 切 **「我的收听语言」** 为 粤语 / 普通话 / English，点字幕上的重播按钮听对应音色。
 4. 点右上角 **「课堂大屏」** 投屏；`Esc` 退出。
@@ -243,7 +243,7 @@ YL/
 
 ## 排障
 
-- **首次启动慢 / 卡在加载模型**：首次需下载 `small` 约 460MB（本机实测 2026-12-16 晚约 17 分钟、0.3–0.8MB/s；缓存命中后约 6–15 秒加载，见 `docs/EVALUATION.md §9.2`）；查看终端日志，或设置 `HF_ENDPOINT=https://hf-mirror.com`；若长时间无进展可换网络/代理，或把已有 `~/.cache/huggingface/hub/models--Systran--faster-whisper-small` 复制过去（仓库内不含权重）。加载完成前 `GET /api/health` 已可秒回（`asr.ready=false`）。
+- **首次启动慢 / 卡在加载模型**：首次需下载 `small` 约 460MB（本机实测 2026-12-16 晚约 17 分钟、0.3–0.8MB/s；缓存命中后约 6–15 秒加载，见 `docs/EVALUATION.md §9.2`）；查看终端日志，或设置 `HF_ENDPOINT=https://hf-mirror.com`；若长时间无进展可换网络/代理，或把已有 `~/.cache/huggingface/hub/models--Systran--faster-whisper-small` 复制过去（仓库内不含权重）。加载完成前 `GET /api/health` 已可秒回（`asr.ready=false`）；**页面会如实显示「本地引擎 · 模型加载中…」并提示首次下载，就绪后自动变「就绪」**（不会误报就绪；见 `docs/LOADING_UI_CHECK.md`）。
 - **全新安装后 `/api/asr` 返回 500，日志 `TypeError: open() got an unexpected keyword argument 'metadata_errors'`**：装到了 PyAV 19，faster-whisper 1.2.1 不支持；执行 `pip install "av<17"`（`requirements.txt` 已加 `av>=14,<17` 约束，2026-12-16 全新 venv 复测发现）。
 - **端口被占用**：`PORT=8010 python app.py`；或结束占用 8000 的旧进程。
 - **麦克风无权限**：地址栏允许麦克风；或改用「示例」/「上传音频」。

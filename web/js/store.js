@@ -22,7 +22,7 @@ export const state = {
   bsFont: 100,
 
   /* 运行期 */
-  engine: 'loading', // loading | ready | offline
+  engine: 'loading', // loading | ready | offline | error（error=服务可达但语音模型加载失败）
   health: null,
   voices: [],
   captions: [],

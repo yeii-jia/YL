@@ -1,6 +1,6 @@
 /* EchoWay · 本地引擎状态：/api/health 轮询、音色列表、离线横幅 */
 
-import { $, copyText } from './util.js';
+import { $, copyText, announce } from './util.js';
 import { fetchHealth, errorMessage } from './api.js';
 import { state, saveSettings } from './store.js';
 import { toast } from './ui.js';
@@ -31,6 +31,13 @@ let timer = null;
 let inFlight = false;
 let listeners = { change: [] };
 let lastError = '';
+// 语音模型阶段：health 返回 status=ok 不代表 Whisper 已就绪（首次启动要先下载约 460MB）。
+let asrPhase = 'unknown'; // unknown | loading | ready | error
+
+/** 语音模型是否仍在加载（加载/下载期间不应向 /api/utterance 发起必等待的请求）。 */
+export function asrBusy() {
+  return asrPhase === 'loading';
+}
 
 export function onEngineChange(fn) {
   if (typeof fn === 'function') listeners.change.push(fn);
@@ -91,15 +98,34 @@ export function populateVoiceSelect(preferred) {
   if (state.voice !== next) state.voice = next;
 }
 
-function setPill(ready) {
+function setPill(phase) {
   const pill = $('#engine-status');
   const label = $('#engine-label');
   if (!pill) return;
-  pill.dataset.state = ready ? 'ready' : 'offline';
+  const ready = phase === 'ready';
+  const offline = phase === 'offline' || phase === 'error';
+  pill.dataset.state = phase === 'error' ? 'offline' : phase;
   pill.classList.toggle('is-ready', ready);
-  pill.classList.toggle('is-offline', !ready);
-  pill.setAttribute('aria-label', ready ? '本地引擎就绪，点击重新检测' : '本地引擎未连接，点击重新检测');
-  if (label) label.textContent = ready ? '本地引擎 · 就绪' : '本地引擎 · 未连接';
+  pill.classList.toggle('is-offline', offline);
+  const aria = {
+    ready: '本地引擎就绪，点击重新检测',
+    offline: '本地引擎未连接，点击重新检测',
+    loading: '本地引擎正在加载语音模型，点击重新检测',
+    error: '本地引擎语音模型加载失败，点击重新检测',
+  }[phase] || '本地引擎未连接，点击重新检测';
+  pill.setAttribute('aria-label', aria);
+  const text = {
+    ready: '本地引擎 · 就绪',
+    offline: '本地引擎 · 未连接',
+    loading: '本地引擎 · 模型加载中…',
+    error: '本地引擎 · 模型异常',
+  }[phase] || '本地引擎 · 未连接';
+  if (label) label.textContent = text;
+  pill.title = phase === 'loading'
+    ? '语音模型正在加载；首次启动会先下载约 460MB（可能数分钟到十几分钟），就绪后自动可用。点击重新检测'
+    : phase === 'error'
+      ? 'Whisper 语音模型加载失败；请查看终端日志并按 README 排障。点击重新检测'
+      : '点击重新检测本地引擎';
 }
 
 function setBanner(ready) {
@@ -119,21 +145,36 @@ function setBanner(ready) {
 function setOffline(prev, err) {
   lastError = err ? errorMessage(err, '连接失败') : '';
   state.engine = 'offline';
-  setPill(false);
+  asrPhase = 'unknown';
+  setPill('offline');
   setBanner(false);
   emitChange(prev);
 }
 
 function setReady(health, prev) {
   lastError = '';
-  state.engine = 'ready';
   state.health = health || null;
   if (health && Array.isArray(health.voices) && health.voices.length) {
     state.voices = health.voices.filter((v) => v && v.id);
   }
   populateVoiceSelect(state.voice);
-  setPill(true);
+  // 服务已可达 ≠ Whisper 已就绪：区分「模型加载中 / 加载失败 / 就绪」，避免页面误报就绪
+  const asr = health && health.asr ? health.asr : null;
+  let phase = 'ready';
+  if (asr && asr.ready !== true) phase = asr.error ? 'error' : 'loading';
+  const was = asrPhase;
+  asrPhase = phase;
+  state.engine = phase;
+  setPill(phase);
   setBanner(true);
+  if (phase === 'loading' && was !== 'loading') {
+    toast('正在加载语音模型：首次启动会先下载约 460MB（可能数分钟到十几分钟）。就绪后可开始同传；期间「拍照翻译」与朗读可正常使用。', { kind: 'info', title: '模型加载中', duration: 6000 });
+  } else if (phase === 'ready' && (was === 'loading' || was === 'error')) {
+    toast('语音模型已就绪，可以开始同传了。', { kind: 'success', title: '模型就绪', duration: 3000 });
+    announce('语音模型已就绪');
+  } else if (phase === 'error' && was !== 'error') {
+    toast(`语音模型加载失败：${(asr && asr.error) || '未知错误'}。请查看终端日志并按 README 排障。`, { kind: 'error', title: '模型加载失败', duration: 6000 });
+  }
   saveSettings();
   emitChange(prev);
 }

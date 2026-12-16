@@ -9,7 +9,7 @@ import {
 import { postUtterance, postTts, postTranslate, errorMessage, isOfflineError } from './api.js';
 import { toast } from './ui.js';
 import { Speaker, MicEngine } from './audio.js';
-import { populateVoiceSelect, checkHealth, allVoices } from './engine.js';
+import { populateVoiceSelect, checkHealth, allVoices, asrBusy } from './engine.js';
 
 export const speaker = new Speaker();
 
@@ -457,6 +457,10 @@ function updatePlaybackUI() {
 /* ---------------- 作业队列 ---------------- */
 function enqueueJob(job) {
   if (!job || !job.kind) return;
+  if (asrBusy()) {
+    toast('语音模型还在加载中（首次启动会先下载约 460MB，可能数分钟到十几分钟），稍候再试；期间可先用「拍照翻译」与朗读。', { kind: 'info', title: '模型加载中', duration: 4200 });
+    return;
+  }
   job.epoch = sessionEpoch;
   pendingError = null;
   queue.push(job);
@@ -898,6 +902,10 @@ function retryPending() {
 /* ---------------- 麦克风控制 ---------------- */
 async function startAuto() {
   if (micStatus !== 'idle') return;
+  if (asrBusy()) {
+    toast('语音模型还在加载中（首次启动会先下载约 460MB，可能数分钟到十几分钟），稍候再试；期间可先用「拍照翻译」与朗读。', { kind: 'info', title: '模型加载中', duration: 4200 });
+    return;
+  }
   pendingError = null;
   micAuto = true;
   micStatus = 'requesting';
@@ -924,6 +932,10 @@ function toggleAuto() {
 function pttStart() {
   if (micStatus === 'listening' || micStatus === 'requesting') return;
   if (pttHeld || micStatus === 'recording') return;
+  if (asrBusy()) {
+    toast('语音模型还在加载中（首次启动会先下载约 460MB，可能数分钟到十几分钟），稍候再试；期间可先用「拍照翻译」与朗读。', { kind: 'info', title: '模型加载中', duration: 4200 });
+    return;
+  }
   pendingError = null;
   pttHeld = true;
   refresh();
