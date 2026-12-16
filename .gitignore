@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Runtime caches / downloaded models
+.cache/
+_data/
+models/
+*.log
+
+# Scratch & research notes (not part of the product)
+_research/
+
+# OS
+.DS_Store
+Thumbs.db
