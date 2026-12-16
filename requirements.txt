@@ -13,6 +13,11 @@ pydantic>=2.10              # 实测 2.13.4（fastapi 自动安装）
 
 # --- 语音识别：faster-whisper（CTranslate2，CPU int8），自带 PyAV 解码 mp3/wav/webm/opus/m4a/ogg ---
 faster-whisper>=1.2.1       # 实测 1.2.1；依赖 ctranslate2 / av / tokenizers / huggingface-hub
+# PyAV 必须 <17：faster-whisper 1.2.1 解码音频时调用 av.open(..., metadata_errors="ignore")；
+# av 19（2026-12 全新 venv 默认装到的版本）已移除该参数，会导致 /api/asr、/api/utterance 返回 500（TypeError）。
+# 本机验证 av 16.1.0 正常（2026-12-16 全新克隆 + 全新 venv 复测发现并加上此上限）。
+# 若环境里已装了 av 19：`pip install "av<17"` 即可恢复。
+av>=14,<17                  # 实测 16.1.0
 # 首次运行会自动从 Hugging Face 下载 Systran/faster-whisper-small（约 460MB）；
 # 国内网络请设置 HF_ENDPOINT=https://hf-mirror.com（服务端内置自动探测，可直连 huggingface.co 时不会改写）。
 

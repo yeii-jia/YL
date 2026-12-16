@@ -275,6 +275,27 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 
 结论：运行期只依赖 `samples/` 与 `web/`（`web/` 缺失也能启动并显示占位页）；模型缓存走用户目录 `~/.cache/huggingface`（首次联网从 hf-mirror 下载，仓库内无权重）；`server/`、`app.py` 无 `_research/`、`.cache/` 引用。验证后 8011 已停止，测试副本已删除。
 
+## 9.2 全新克隆 + 全新 venv 复现（按 README 走一遍，2026-12-16 15:24–16:10）
+
+目的：以「评审/路人拿到仓库」的视角验证 README 的「快速开始」真能跑起来，并把依赖坑暴露出来。
+
+做法：把远端 `main` 的提交树（`b6e0939`，与 GitHub 远端一致）导出到空目录 `_research/freshclone`（本机经代理对 GitHub 大文件传输不稳：`git clone` 与 API tarball 均在 8–16MB 处停滞/超时，故用 `git archive HEAD` 从本地仓库导出同一提交树；文件内容与远端 `b6e0939` 逐文件一致），然后严格按 README：`python -m venv .venv` → `pip install -r requirements.txt` → `PORT=8012 python app.py`（全新 `HF_HOME`）→ `python server/smoke_test.py --base http://127.0.0.1:8012`。
+
+| 步骤 | 实测结果 |
+|---|---|
+| `pip install -r requirements.txt`（全新 venv） | 约 10 分钟（PyPI 下载 50 余包 + 解压 opencv/onnxruntime/ctranslate2 等大轮子）；**首次装到 `av 19.1.0`** |
+| 全新 `HF_HOME` 首次启动 | 自动探测 `HF_ENDPOINT=hf-mirror.com`；下载 `faster-whisper-small` 约 460MB，本机 15:45→16:03 约 17 分钟（平均约 0.45MB/s，0.3–0.8MB/s 波动）；下载期间 `/api/health` 秒回、`asr.ready=false`；16:02:55 就绪（`load_ms=1060949`，含下载等待）。验证时设 `HF_HUB_DISABLE_XET=1` 走普通 HTTP 下载（首测未设时 xet 路径也在下载，为可观测进度改为普通 HTTP，未等其完成） |
+| 首次冒烟（未修依赖前） | **38/48**：10 项 ASR/utterance 失败，日志 `TypeError: open() got an unexpected keyword argument 'metadata_errors'` —— faster-whisper 1.2.1 解码调用 `av.open(..., metadata_errors="ignore")`，av 19 已移除该参数；**只在全新 venv 会踩到**（开发机是 av 16.1.0） |
+| 修复 | `requirements.txt` 增加 `av>=14,<17`（本机验证 16.1.0）；README 排障加对应条目；重新 `pip install -r requirements.txt` 后 av 变为 16.1.0 |
+| 模型缓存命中后重启 | 15s 内就绪（`asr load_ms=6379`、OCR `3270ms`）；`GET /` 200（52307 B）、`GET /samples/lecture_yue.mp3` 200（73152 B） |
+| 复跑冒烟 | **48/48 通过**：ASR 6/6（yue 6612ms / zh 5286ms / en 3895ms / mixed 6816ms）、utterance 4/4（平均 9821ms）、image 4/4（平均 7283ms）、errors 15/15 |
+
+结论与修正：
+
+- **依赖修复**：`requirements.txt` 已固定 `av<17`（见文件内注释）；其余全新环境解析到的版本（fastapi 0.168.1 / uvicorn 0.57.0 / numpy 2.5.5 / opencv 5.1.0.95 / pillow 13.0.0 / onnxruntime 1.32.0 / faster-whisper 1.2.1 / edge-tts 7.4.2）实测通过全部 48 项冒烟。
+- **首次下载时长**：460MB 下载确实取决于网络（本次约 17 分钟）；README 已补充说明「首次启动含下载可能数分钟～十几分钟；模型就绪前 health 秒回、`asr.ready=false`；可换网络/代理或复用已有 HF 缓存」。
+- 复验用 8012 端口，与 8000 主服务并存；验证后已停止并清理（`_research/freshclone`、`_research/fresh_hf2`、`_research/fresh_hf` 均为被忽略目录，不在仓库内）。
+
 ## 10. 复现命令
 
 ```powershell

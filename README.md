@@ -43,7 +43,7 @@
 ## 快速开始
 
 > 环境：Windows 10/11（主要验证环境）、macOS / Linux，Python 3.10+（开发环境 3.12.10），可联网。  
-> 首次运行会下载 Whisper `small` 模型（约 460MB，自动优先走 `hf-mirror.com` 镜像）与 Python 依赖。
+> 首次运行会从 `hf-mirror.com` 镜像下载 Whisper `small` 模型（约 460MB，本机实测约 17 分钟、0.3–0.8MB/s，视网络；缓存命中后加载约 6–15 秒）与 Python 依赖。
 
 ```powershell
 # 1) 进入仓库并（推荐）建虚拟环境
@@ -54,7 +54,7 @@ python -m venv .venv
 # 2) 安装依赖
 pip install -r requirements.txt
 
-# 3) 启动（首次约 10–20 秒加载模型；随后常驻）
+# 3) 启动（有模型缓存时约 10–20 秒加载；首次需先下载约 460MB 模型，见上；随后常驻）
 python app.py
 ```
 
@@ -192,6 +192,7 @@ YL/
 | 证据 | 结果 | 来源 |
 |---|---|---|
 | 后端冒烟 | **48/48 通过** | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2` |
+| 全新环境复现 | 空目录 + 全新 venv 按 README 安装启动：**48/48 通过**；同时发现并修复 PyAV 版本坑（`av 19` 不兼容 → 固定 `av<17`） | `docs/EVALUATION.md §9.2` |
 | 浏览器端到端 E2E | **25/25 通过**（真实 Chrome + 真实服务 + 假麦克风 + 真实模型） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
 | 无障碍静态审计 | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动） | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
 | 降级探针 | **离线态 / 无麦克风权限 均给出可读提示与替代路径**（真实浏览器拦截模拟） | [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) · `docs/screenshots/10–12` |
@@ -242,7 +243,8 @@ YL/
 
 ## 排障
 
-- **首次启动慢 / 卡在加载模型**：首次需下载 `small` 约 460MB；查看终端日志，或设置 `HF_ENDPOINT=https://hf-mirror.com`。加载完成前 `GET /api/health` 已可秒回（`asr.ready=false`）。
+- **首次启动慢 / 卡在加载模型**：首次需下载 `small` 约 460MB（本机实测 2026-12-16 晚约 17 分钟、0.3–0.8MB/s；缓存命中后约 6–15 秒加载，见 `docs/EVALUATION.md §9.2`）；查看终端日志，或设置 `HF_ENDPOINT=https://hf-mirror.com`；若长时间无进展可换网络/代理，或把已有 `~/.cache/huggingface/hub/models--Systran--faster-whisper-small` 复制过去（仓库内不含权重）。加载完成前 `GET /api/health` 已可秒回（`asr.ready=false`）。
+- **全新安装后 `/api/asr` 返回 500，日志 `TypeError: open() got an unexpected keyword argument 'metadata_errors'`**：装到了 PyAV 19，faster-whisper 1.2.1 不支持；执行 `pip install "av<17"`（`requirements.txt` 已加 `av>=14,<17` 约束，2026-12-16 全新 venv 复测发现）。
 - **端口被占用**：`PORT=8010 python app.py`；或结束占用 8000 的旧进程。
 - **麦克风无权限**：地址栏允许麦克风；或改用「示例」/「上传音频」。
 - **翻译报错/超限**：MyMemory 匿名额度有限；稍后重试（命中缓存），或 `ECHOWAY_LOCAL_MT=1` 启用本地回退（仅 zh→en，需安装 `requirements-local-mt.txt`）。

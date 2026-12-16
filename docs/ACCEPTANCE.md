@@ -6,7 +6,7 @@
 
 ## A. 可运行性
 - [x] **A1** 单命令启动：`python app.py`（或 `python -m server`）在 8000 端口提供 API + 静态页；README 写明依赖安装与首次启动耗时。  
-  *证据*：`GET /` 200；`GET /api/health` 22ms；`health.asr.load_ms` 约 4–8s（见 EVALUATION §7/冒烟日志）；README「快速开始」。
+  *证据*：`GET /` 200；`GET /api/health` 22ms；`health.asr.load_ms` 约 4–8s（见 EVALUATION §7/冒烟日志）；README「快速开始」与排障。**全新克隆 + 全新 venv 按 README 复现 48/48 通过**（`docs/EVALUATION.md §9.2`，2026-12-16：pip 约 10 分钟、首次模型下载约 17 分钟；发现并修复 `av 19` 与 faster-whisper 1.2.1 不兼容 → `requirements.txt` 固定 `av>=14,<17`）。
 - [x] **A2** 示例素材内置：`samples/` 含粤/普/英/混说 4 段音频（mp3+wav）+ 中文菜单图 + 英文告示图；`samples/gen_samples.py` 可再生成。  
   *证据*：`samples/` 目录（4 mp3、4 wav、`menu_zh.png`、`notice_en.png`、`README.md`、`gen_samples.py`）。
 - [x] **A3** `GET /api/health` 秒回，`status=ok`，`asr/translate/tts/ocr` 各引擎状态与 `voices`（7 个）；前端 `engine-status[data-state]` 由 loading → ready。  
@@ -70,7 +70,7 @@
 
 ## G. 复现与材料
 - [x] **G1** README：问题、架构图、安装/启动/测试命令、模型清单与体积、隐私说明、已知限制。  
-  *证据*：`README.md`（含"实测性能与取舍""隐私与数据流""已知限制"三节）。
+  *证据*：`README.md`（含"实测性能与取舍""隐私与数据流""已知限制"三节；并写明首次下载耗时与 PyAV 排障）；`docs/EVALUATION.md §9.2` 记录了按 README 在全新环境复现的过程与修正。
 - [x] **G2** 录制：`docs/demo/echoway-demo-60s.mp4`（≈1 分钟）与 `docs/demo/echoway-walkthrough.mp4`（2–3 分钟），含旁白与中文字幕。  
   *证据*：61.1s / 2:53（9.8MB）；`.srt` 与旁白 json；抽帧 OCR 核验见 [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) §C。
 - [x] **G3** 评测记录：`docs/EVALUATION.md`（ASR 样本/耗时/语言识别、翻译延迟、TTS/OCR 实测、错误路径、已知限制）。  
