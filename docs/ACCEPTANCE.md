@@ -76,7 +76,7 @@
 - [x] **G3** 评测记录：`docs/EVALUATION.md`（ASR 样本/耗时/语言识别、翻译延迟、TTS/OCR 实测、错误路径、已知限制）。  
   *证据*：`docs/EVALUATION.md`（28.8KB）。
 - [x] **G4** 仓库有真实提交历史，README/演示/代码一致；无密钥、无大模型权重入库。  
-  *证据*：`git log`（12-16 的 13 次、12-17 的 4 次真实开发提交；12-18 的 D3 提交按计划继续）；`.gitignore` 排除 `_research/`、`.cache/`；仓库不含权重/密钥（模型在 `~/.cache/huggingface` 首次下载）。
+  *证据*：`git log`（12-16 的 13 次、12-17 的多次真实开发提交——工程化、证据补充、CP3 材料准备，含本次文档提交；12-18 的 D3 提交按计划继续）；`.gitignore` 排除 `_research/`、`.cache/`；仓库不含权重/密钥（模型在 `~/.cache/huggingface` 首次下载）。
 - [x] **G5**（12-17 工程化）一键启动、单元测试、前端自测、文档链接审计、GitHub Actions CI。  
   *证据*：`start.ps1` 实机验证 + 全新克隆自动建 venv（`EVALUATION.md §9.3`）；`tests/test_core.py` 27/27、`tests/test_web_utils.mjs` 8/8、`tools/link_audit.py` 0 断链；`.github/workflows/ci.yml` 每次 push 自动运行（结果见 Actions 页）。
 

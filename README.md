@@ -237,7 +237,7 @@ YL/
 
 ## 团队与协作方式
 
-4 人队伍「一路」：叶佳宇（队长）、杨志翔、陈家泰、郭弘翔（学校/职责见 [`docs/TEAM.md`](docs/TEAM.md)）。
+5 人队伍「一路」：叶佳宇（队长）、杨志翔、陈家泰、郭弘翔、慕容志羚（学校/职责见 [`docs/TEAM.md`](docs/TEAM.md)）。
 本次线上初赛采用 **Agent Teams + 人类验收** 的协作方式：Lead agent 负责产品定义/契约/集成/验收/录屏/文档；`pipeline` agent 负责后端与模型管线（`server/`、评测）；`frontend` agent 负责单页应用（`web/`）；人类成员负责选题判断、真实故事与素材、DX、验收与路演。详细分工、写范围与三天节奏见 [`docs/TEAM.md`](docs/TEAM.md)。
 
 ## 文档索引

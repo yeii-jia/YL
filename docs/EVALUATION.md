@@ -311,6 +311,7 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 | 顺带修复 | 语速 0 的显示：`rateText(0)` 原为 `0%`，与界面静态值 `+0%`、API 契约 `"+0%"` 不一致 → 统一为 `+0%`（`web/js/util.js`、`web/index.html` 的 `aria-valuetext`） |
 | GitHub Pages 展示页 | `https://yeii-jia.github.io/YL/` 200（6850 B）；页内 5 个本地资源全部 200（两版 MP4 支持 Range → 206、`video/mp4`）；Playwright（Chrome，390×844 移动视口）打开展示页：两版视频均 `readyState=4`（时长 61.11s / 173.13s，与成片一致）、无横向溢出（396/396）、页面含「如實說明（本地單機應用，非公網在線 Demo）」与 Release/仓库链接（`_research/pages_verify.py` 为研究用临时脚本，未入库；截图 `_research/pages_mobile.png`） |
 | Release 资产完整性 | GitHub Release `v1.0.0` 两个资产重新下载并与本地成片比对：`echoway-demo-60s.mp4` 3,478,357 B，SHA-256 `32da6a6e1d94201273c401b9e2eb6ffc81693993c101ce795627aeea94192d27`；`echoway-walkthrough.mp4` 9,840,818 B，SHA-256 `845c00349bd204e1064d16271d0891ab4edd900b427df336777b25765ba37279`；大小与哈希均一致 |
+| 对运行中服务复跑冒烟（12-17 18:01） | `python server/smoke_test.py --base http://127.0.0.1:8000`：**48/48 通过**（tts 5/5 平均 1062 ms；utterance 4/4 平均 8342 ms；image 4/4 平均 5748 ms；errors 15/15 平均 7 ms；`health.asr` model=small load_ms=4365、ocr load_ms=994、translate provider=mymemory local=False） |
 
 说明：一键启动在 Windows PowerShell 5.1 实机验证；`start.sh`（macOS/Linux）只做了代码审查，未在 macOS/Linux 实机执行。
 
