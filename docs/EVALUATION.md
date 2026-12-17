@@ -312,6 +312,7 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 | GitHub Pages 展示页 | `https://yeii-jia.github.io/YL/` 200（6850 B）；页内 5 个本地资源全部 200（两版 MP4 支持 Range → 206、`video/mp4`）；Playwright（Chrome，390×844 移动视口）打开展示页：两版视频均 `readyState=4`（时长 61.11s / 173.13s，与成片一致）、无横向溢出（396/396）、页面含「如實說明（本地單機應用，非公網在線 Demo）」与 Release/仓库链接（`_research/pages_verify.py` 为研究用临时脚本，未入库；截图 `_research/pages_mobile.png`） |
 | Release 资产完整性 | GitHub Release `v1.0.0` 两个资产重新下载并与本地成片比对：`echoway-demo-60s.mp4` 3,478,357 B，SHA-256 `32da6a6e1d94201273c401b9e2eb6ffc81693993c101ce795627aeea94192d27`；`echoway-walkthrough.mp4` 9,840,818 B，SHA-256 `845c00349bd204e1064d16271d0891ab4edd900b427df336777b25765ba37279`；大小与哈希均一致 |
 | 对运行中服务复跑冒烟（12-17 18:01） | `python server/smoke_test.py --base http://127.0.0.1:8000`：**48/48 通过**（tts 5/5 平均 1062 ms；utterance 4/4 平均 8342 ms；image 4/4 平均 5748 ms；errors 15/15 平均 7 ms；`health.asr` model=small load_ms=4365、ocr load_ms=994、translate provider=mymemory local=False） |
+| 远端仓库与本地一致性（公开仓库视角，12-17 18:03） | GitHub API 校验：仓库 `public`、默认分支 `main`；验证时远端 `main` HEAD 与本地 HEAD 相同（`31b5f29`）；`git ls-tree -r HEAD` 与远端 `git/trees/main?recursive=1` 逐文件比对 **102/102 个文件一致**（路径与 blob SHA-1 全等；无缺失、无多余、无内容不一致）；`_research/`、`.cache/` 等忽略目录未泄漏；两个视频 blob 3,478,357 / 9,840,818 B 与本地一致（`_research/remote_verify.py`，研究用未入库） |
 
 说明：一键启动在 Windows PowerShell 5.1 实机验证；`start.sh`（macOS/Linux）只做了代码审查，未在 macOS/Linux 实机执行。
 
