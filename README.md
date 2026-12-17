@@ -255,6 +255,7 @@ YL/
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 两版视频逐场景脚本、旁白稿、录制与核验方法 |
 | [`docs/TEAM.md`](docs/TEAM.md) | 人类成员、Agent 分工、三天节奏 |
 | [`docs/USER_TEST.md`](docs/USER_TEST.md) | 真实用户测试方案与记录表（D2 暂缓，未进行） |
+| [`docs/CP3_SUBMISSION.md`](docs/CP3_SUBMISSION.md) | CP3 项目简介草稿、三分钟路演提纲与评委问答（待项目提交入口开放后使用） |
 | [`docs/LOADING_UI_CHECK.md`](docs/LOADING_UI_CHECK.md) | 模型加载期 UI 状态与拦截行为验证（5/5） |
 
 ## 排障
