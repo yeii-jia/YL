@@ -76,12 +76,12 @@ export function uid(prefix = 'c') {
 /** 语速整数（-20..20）→ 契约格式 "+10%" / "-5%" / "+0%" */
 export function rateParam(rate) {
   const n = clamp(Math.round(Number(rate) || 0), -20, 20);
-  return `${n > 0 ? '+' : ''}${n}%`;
+  return `${n >= 0 ? '+' : ''}${n}%`;
 }
 
 export function rateText(rate) {
   const n = clamp(Math.round(Number(rate) || 0), -20, 20);
-  return `${n > 0 ? '+' : ''}${n}%`;
+  return `${n >= 0 ? '+' : ''}${n}%`;
 }
 
 /** 输入框 / 文本域 / 下拉 / 可编辑区域聚焦时，不触发单键快捷键 */
