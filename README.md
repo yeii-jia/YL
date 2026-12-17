@@ -190,7 +190,7 @@ YL/
 ├─ samples/                # 示例音频（粤/普/英/混说 mp3+wav）与图片（菜单/告示）+ README + gen_samples.py
 ├─ docs/                   # 产品、API、评测、验收、演示、团队、截图与视频
 │  ├─ PRODUCT.md · API.md · FEASIBILITY.md · EVALUATION.md
-│  ├─ E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md
+│  ├─ ARCHITECTURE.md · E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md
 │  ├─ demo/ (两版 mp4 + srt + 旁白 json + slides/)
 │  └─ screenshots/ (E2E 实拍 + demo 关键帧)
 ├─ tests/                  # test_core.py（27 项单元测试）· test_web_utils.mjs（前端 8 项）
@@ -246,6 +246,7 @@ YL/
 |---|---|
 | [`docs/PRODUCT.md`](docs/PRODUCT.md) | 问题、用户、方案、功能、指标与边界 |
 | [`docs/API.md`](docs/API.md) | 全部端点、请求/响应、错误码、时限 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 系统架构、模块职责、实时/图片数据流、隐私边界、失败降级矩阵与扩展点 |
 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) | 模型选型、环境与网络、ASR/MT/TTS/OCR 可行性、最终配置 |
 | [`docs/EVALUATION.md`](docs/EVALUATION.md) | 实测数据：ASR/翻译/TTS/OCR/端到端延迟、错误 15/15、已知限制、干净副本验证 |
 | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) | Playwright E2E 25 项结果与截图 |
