@@ -72,11 +72,11 @@
 - [x] **G1** README：问题、架构图、安装/启动/测试命令、模型清单与体积、隐私说明、已知限制。  
   *证据*：`README.md`（含"实测性能与取舍""隐私与数据流""已知限制"三节；并写明首次下载耗时、PyAV 与一键启动排障）；`docs/EVALUATION.md §9.2` 记录了按 README 在全新环境复现的过程与修正；12-17 增加一键启动与单测/CI/链接审计说明（`§9.3`）。
 - [x] **G2** 录制：`docs/demo/echoway-demo-60s.mp4`（≈1 分钟）与 `docs/demo/echoway-walkthrough.mp4`（2–3 分钟），含旁白与中文字幕。  
-  *证据*：61.1s / 2:53（9.8MB）；`.srt` 与旁白 json；抽帧 OCR 核验见 [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) §C。
+  *证据*：61.1s / 2:53（9.8MB）；`.srt` 与旁白 json；抽帧 OCR 核验见 [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) §C。Release `v1.0.0` 两个资产重新下载后大小与 SHA-256 与本地成片一致（`EVALUATION.md §9.3`）；GitHub Pages 展示页在移动视口下两版视频可加载播放（同上）。
 - [x] **G3** 评测记录：`docs/EVALUATION.md`（ASR 样本/耗时/语言识别、翻译延迟、TTS/OCR 实测、错误路径、已知限制）。  
   *证据*：`docs/EVALUATION.md`（28.8KB）。
 - [x] **G4** 仓库有真实提交历史，README/演示/代码一致；无密钥、无大模型权重入库。  
-  *证据*：`git log`（12-16 的 13 次、12-17 的 3 次真实开发提交；12-18 的 D3 提交按计划继续）；`.gitignore` 排除 `_research/`、`.cache/`；仓库不含权重/密钥（模型在 `~/.cache/huggingface` 首次下载）。
+  *证据*：`git log`（12-16 的 13 次、12-17 的 4 次真实开发提交；12-18 的 D3 提交按计划继续）；`.gitignore` 排除 `_research/`、`.cache/`；仓库不含权重/密钥（模型在 `~/.cache/huggingface` 首次下载）。
 - [x] **G5**（12-17 工程化）一键启动、单元测试、前端自测、文档链接审计、GitHub Actions CI。  
   *证据*：`start.ps1` 实机验证 + 全新克隆自动建 venv（`EVALUATION.md §9.3`）；`tests/test_core.py` 27/27、`tests/test_web_utils.mjs` 8/8、`tools/link_audit.py` 0 断链；`.github/workflows/ci.yml` 每次 push 自动运行（结果见 Actions 页）。
 
