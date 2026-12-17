@@ -314,6 +314,7 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 | 对运行中服务复跑冒烟（12-17 18:01） | `python server/smoke_test.py --base http://127.0.0.1:8000`：**48/48 通过**（tts 5/5 平均 1062 ms；utterance 4/4 平均 8342 ms；image 4/4 平均 5748 ms；errors 15/15 平均 7 ms；`health.asr` model=small load_ms=4365、ocr load_ms=994、translate provider=mymemory local=False） |
 | 远端仓库与本地一致性（公开仓库视角，12-17 18:03） | GitHub API 校验：仓库 `public`、默认分支 `main`；验证时远端 `main` HEAD 与本地 HEAD 相同（`31b5f29`）；`git ls-tree -r HEAD` 与远端 `git/trees/main?recursive=1` 逐文件比对 **102/102 个文件一致**（路径与 blob SHA-1 全等；无缺失、无多余、无内容不一致）；`_research/`、`.cache/` 等忽略目录未泄漏；两个视频 blob 3,478,357 / 9,840,818 B 与本地一致（`_research/remote_verify.py`，研究用未入库） |
 | CI 运行记录（12-17 18:05 查） | 12-17 推送的 6 个提交（`578f26e`、`12c55c0`、`9a5ce48`、`31b5f29`、`f867b4f`、`a8ad736`）对应的 `CI` 工作流运行结论全部 `success`；GitHub Pages 自动构建同批成功（1 次被新提交取消后由后继构建成功） |
+| 从 GitHub 远端克隆后一键复跑（12-17 18:21） | `git clone https://github.com/yeii-jia/YL.git`（经本地代理，71.8s）得 102 文件（克隆内无 `_research/`、`.cache/`、`.venv/`）；`start.ps1 -Port 8014 -NoBrowser` 新建 venv（586.7 MB）、安装依赖并启动，从开始到服务就绪 390s（pip 官方源 + 复用本机模型缓存：Whisper small load_ms=7601、RapidOCR 4254 ms）；`python server/smoke_test.py --base http://127.0.0.1:8014`：**48/48 通过**（ASR 4555 ms、翻译 942 ms、TTS 1032 ms、单句端到端 8299 ms、图片 6117 ms、错误 15/15；日志 `_research/remote_clone_smoke.log`，研究用未入库） |
 
 说明：一键启动在 Windows PowerShell 5.1 实机验证；`start.sh`（macOS/Linux）只做了代码审查，未在 macOS/Linux 实机执行。
 
