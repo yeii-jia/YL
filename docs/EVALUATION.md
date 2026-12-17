@@ -297,9 +297,28 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 - **加载期 UI（本次复现顺带发现并修复）**：`/api/health` 在模型下载期间即返回 `status=ok`、`asr.ready=false`，旧前端会把右上角误报为「本地引擎 · 就绪」，用户此时点示例/麦克风会被服务端挂起等待（最多 240 秒）后报错。已修复：`web/js/engine.js` 区分 loading/error/ready（加载期显示「本地引擎 · 模型加载中…」+ 首次下载提示 toast，就绪后提示可开始同传）；`web/js/live.js` 在加载期对示例/上传/麦克风/PTT 先拦截并提示稍候重试（拍照翻译不依赖 Whisper，仍可用）；`server/asr.py` 启动日志明确提示首次会从镜像下载；README 同步说明。验证：`tools/loading_ui_check.py`（模拟 health 的 loading→ready→error 状态转换 + 拦截行为，输出见 `docs/LOADING_UI_CHECK.md`，5/5 通过）、E2E 复跑（25/25，见 `docs/E2E_REPORT.md`）与降级探针复跑（F1 后端离线 / F3 麦克风被拒 均 PASS，见 `docs/DEGRADED_PROBES.md`）。
 - 复验用 8012 端口，与 8000 主服务并存；验证后已停止并清理（`_research/freshclone`、`_research/fresh_hf2`、`_research/fresh_hf` 均为被忽略目录，不在仓库内）。
 
+## 9.3 工程化验证（2026-12-17）
+
+目的：把「能跑」变成「别人能复现、改动不踩坑」，并验证一键启动、单元测试、CI 与文档链接。
+
+| 项目 | 结果 |
+|---|---|
+| 一键启动 `start.ps1`（复用当前 Python） | `.\start.ps1 -Port 8012 -NoVenv -NoBrowser`：识别 Python 3.12.10 → 启动成功 → `/api/health` = `ok`、`asr.ready=true`。踩坑与修复：① Windows PowerShell 5.1 下脚本必须带 UTF-8 BOM，否则中文字符串被按 GBK 解析报语法错误；② Python 日志经 `2>&1` 合并后逐行 `Write-Host`，避免显示成 `NativeCommandError` 报错样式 |
+| 全新克隆 + `start.ps1`（自动建 venv） | 本地克隆提交 `830c8f5` 到空目录（`_research/startclone`，git 忽略），`.\start.ps1 -Port 8013 -NoBrowser`：建 `.venv` 约 26s（装完 587MB）→ `pip install -r requirements.txt` 约 **8.3 分钟**（PyPI 官方源）→ 启动；模型复用 `~/.cache/huggingface`：RapidOCR 就绪 4.2s、Whisper small 就绪 13.4s（含 Hugging Face API 元数据检查；从启动到就绪约 1 分钟）；`/api/health` = `ok`、`GET /` 52308 B；**冒烟 48/48 通过**（ASR 6/6、utterance 4/4 平均 8506ms、image 4/4 平均 7985ms、errors 15/15，日志 `_research/smoke_clone.log`） |
+| 单元测试 | `python -m unittest discover -s tests -p "test_*.py"`：**27/27**（约 0.15s）—— 配置/音色契约、音频缓存往返/TTL/并发、翻译语言归一/切块/缓存/离线失败文案/批量部分失败/provider 链；`node tests/test_web_utils.mjs`：**8/8**（语言归一、时间、转义、语速格式、uid） |
+| 文档链接审计 | `python tools/link_audit.py`：18 文件、60 站内链接、**0 断链** |
+| GitHub Actions CI | `.github/workflows/ci.yml`：push 自动跑 Python 3.12 单测（27）+ compileall + Node 20 前端自测（8）+ 链接审计 |
+| 顺带修复 | 语速 0 的显示：`rateText(0)` 原为 `0%`，与界面静态值 `+0%`、API 契约 `"+0%"` 不一致 → 统一为 `+0%`（`web/js/util.js`、`web/index.html` 的 `aria-valuetext`） |
+
+说明：一键启动在 Windows PowerShell 5.1 实机验证；`start.sh`（macOS/Linux）只做了代码审查，未在 macOS/Linux 实机执行。
+
 ## 10. 复现命令
 
 ```powershell
+# 一键启动（Windows）：.\start.ps1（或双击 start.bat；macOS/Linux: bash start.sh）
+python -m unittest discover -s tests -p "test_*.py"   # 单元测试 27 项（无需服务）
+node tests/test_web_utils.mjs                          # 前端自测 8 项（无需服务）
+python tools/link_audit.py                             # 文档站内链接审计
 python -m pip install -r requirements.txt
 python app.py                               # 终端 1（默认 127.0.0.1:8000；PORT 可覆盖）
 python server/smoke_test.py                 # 终端 2：48 项冒烟（约 90–120s）

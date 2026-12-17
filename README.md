@@ -45,6 +45,10 @@
 > 环境：Windows 10/11（主要验证环境）、macOS / Linux，Python 3.10+（开发环境 3.12.10），可联网。  
 > 首次运行会从 `hf-mirror.com` 镜像下载 Whisper `small` 模型（约 460MB，本机实测约 17 分钟、0.3–0.8MB/s，视网络；缓存命中后加载约 6–15 秒）与 Python 依赖。
 
+**一键启动（推荐，Windows）**：仓库根目录双击 `start.bat`，或 PowerShell 运行 `.\start.ps1` —— 自动检测 Python 3.10+、首次创建 `.venv` 并安装依赖（已装过则跳过）、启动服务、后台探测 `/api/health` 后自动打开浏览器。参数：`-Port 8010` 换端口、`-NoVenv` 用当前 Python、`-Reinstall` 强制重装依赖、`-NoBrowser` 不自动开浏览器。macOS / Linux 用 `bash start.sh`（支持 `--port/--no-venv/--reinstall/--no-browser`；**仅代码审查，未在 macOS/Linux 实机运行**）。
+
+手动步骤（任选）：
+
 ```powershell
 # 1) 进入仓库并（推荐）建虚拟环境
 cd YL
@@ -88,6 +92,9 @@ python app.py
 python app.py
 
 # 终端 2：
+python -m unittest discover -s tests -p "test_*.py"   # 单元测试 27 项（无需服务，约 1s）
+node tests/test_web_utils.mjs                          # 前端工具函数 8 项（Node 18+，无需服务与浏览器）
+python tools/link_audit.py                             # 文档站内链接审计（18 文件 60 链接，0 断链）
 python server/smoke_test.py        # 后端 48 项冒烟（约 90–120s）
 python tools/ui_e2e.py             # Playwright 真实浏览器端到端 25 项（约 3–5 分钟），产出 docs/E2E_REPORT.md + 截图
 python tools/a11y_audit.py         # 无障碍静态审计（桌面 3 视图 + 移动端 3 视图），产出 docs/A11Y_REPORT.md
@@ -97,6 +104,8 @@ python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 ```
 
 > 录屏前置：`python -m playwright install chromium ffmpeg`（或已有本机 Chrome；脚本使用 `channel="chrome"`）。
+>
+> CI：每次 push 自动运行单元测试、前端自测与链接审计（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）。没有 Node 或未装 Playwright 时，跳过对应行即可。
 
 ## 实测性能与取舍（如实记录）
 
@@ -124,7 +133,7 @@ python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 | 图像 OCR | [RapidOCR](https://github.com/RapidAI/RapidOCR)（PP-OCR ONNX 模型） | 本机中英文检测 + 识别，输出框坐标；逐行合并 |
 | 后端 | Python 3.12 · FastAPI · Uvicorn | 单进程、零数据库；内存音频/翻译/TTS 缓存 |
 | 前端 | 原生 HTML / CSS / ES Modules，无构建步骤、无 CDN 依赖 | 单页应用；离屏 Canvas 画框；无框架 |
-| 测试与录制 | Playwright（Chromium，本机 Chrome）、Python 冒烟脚本 | `tools/` 与 `server/smoke_test.py` |
+| 测试与录制 | Playwright（Chromium，本机 Chrome）、Python 冒烟脚本、`unittest` 单元测试 + Node 自测 + GitHub Actions CI | `tests/`、`tools/`、`server/smoke_test.py`、`.github/workflows/ci.yml` |
 
 ## 架构与数据流
 
@@ -163,6 +172,7 @@ python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 ```
 YL/
 ├─ app.py                  # 启动入口（python app.py → 8000）
+├─ start.bat · start.ps1 · start.sh  # 一键启动（自动建 venv/装依赖/起服务/开浏览器）
 ├─ requirements.txt        # 运行依赖
 ├─ requirements-local-mt.txt  # 可选：本地 Marian 翻译回退（默认不装）
 ├─ server/                 # FastAPI 后端与模型管线
@@ -183,7 +193,9 @@ YL/
 │  ├─ E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md
 │  ├─ demo/ (两版 mp4 + srt + 旁白 json + slides/)
 │  └─ screenshots/ (E2E 实拍 + demo 关键帧)
-├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py
+├─ tests/                  # test_core.py（27 项单元测试）· test_web_utils.mjs（前端 8 项）
+├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py · loading_ui_check.py · link_audit.py
+├─ .github/workflows/ci.yml  # GitHub Actions：单测 + 前端自测 + 链接审计
 └─ README.md · LICENSE
 ```
 
@@ -193,6 +205,8 @@ YL/
 |---|---|---|
 | 后端冒烟 | **48/48 通过** | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2` |
 | 全新环境复现 | 空目录 + 全新 venv 按 README 安装启动：**48/48 通过**；同时发现并修复 PyAV 版本坑（`av 19` 不兼容 → 固定 `av<17`） | `docs/EVALUATION.md §9.2` |
+| 单元测试 / 静态审计 / CI | Python **27/27**（配置契约/音频缓存/翻译降级与缓存/错误文案）· 前端 util **8/8** · 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
+| 一键启动 | Windows `start.ps1` 实机验证：复用当前 Python（`-NoVenv`）与全新克隆自动建 `.venv` 两条路径；macOS/Linux 的 `start.sh` 仅代码审查、未实机运行 | `docs/EVALUATION.md §9.3` |
 | 浏览器端到端 E2E | **25/25 通过**（真实 Chrome + 真实服务 + 假麦克风 + 真实模型） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
 | 无障碍静态审计 | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动） | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
 | 降级探针 | **离线态 / 无麦克风权限 均给出可读提示与替代路径**（真实浏览器拦截模拟） | [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) · `docs/screenshots/10–12` |
@@ -200,7 +214,7 @@ YL/
 | 选型与可行性 | 模型对比、网络限制、本地 MT 实验、最终配置 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) |
 | 验收清单逐项状态 | A–G 共 30+ 项，含证据与未完成项 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) |
 | 演示视频 | 1 分钟（1:01）与完整流程（2:53），含旁白与中文字幕 | `docs/demo/` · 脚本 [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) |
-| 真实用户测试 | **尚未进行**（D2 计划，已明确标注；不虚构） | `docs/DEMO_SCRIPT.md §D` |
+| 真实用户测试 | **暂缓**（D2 12-17 未进行，待队员安排；`docs/USER_TEST.md` 仅方案与记录表，不虚构数据） | `docs/USER_TEST.md` |
 
 ## 已知限制（不藏）
 
@@ -210,8 +224,8 @@ YL/
 - **TTS**：依赖 edge-tts 上游接口，可能变动/受网络影响；首次自动播放需用户交互触发。
 - **OCR**：只验证了干净样张（Rise 打印体）；手写、低对比、旋转/透视未验证；不支持 PDF/多页。
 - **部署形态**：本地单机单进程（无多 worker、无并发压测、无公网托管 Demo）；视频为真实运行录屏证据。
-- **未验证**：真机 Safari/iOS/Android、真实断网演练（页面离线态与麦克风拒绝已由真实浏览器探针验证；翻译/TTS 降级为单测模拟）、真实用户测试（D2 计划）。
-- **环境**：主要验证 Windows 11 + Chrome；macOS/Linux 未实机跑全量测试（脚本为跨平台 Python）。
+- **未验证**：真机 Safari/iOS/Android、真实断网演练（页面离线态与麦克风拒绝已由真实浏览器探针验证；翻译/TTS 降级为单测模拟）、真实用户测试（D2 暂缓）。
+- **环境**：主要验证 Windows 11 + Chrome；macOS/Linux 未实机跑全量测试（服务为跨平台 Python；`start.sh` 仅代码审查）。
 
 ## 设计取舍
 
@@ -240,9 +254,14 @@ YL/
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收清单 A–G 逐项勾选与证据 |
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 两版视频逐场景脚本、旁白稿、录制与核验方法 |
 | [`docs/TEAM.md`](docs/TEAM.md) | 人类成员、Agent 分工、三天节奏 |
+| [`docs/USER_TEST.md`](docs/USER_TEST.md) | 真实用户测试方案与记录表（D2 暂缓，未进行） |
+| [`docs/LOADING_UI_CHECK.md`](docs/LOADING_UI_CHECK.md) | 模型加载期 UI 状态与拦截行为验证（5/5） |
 
 ## 排障
 
+- **`start.ps1` 报语法错误或无法运行**：脚本以 UTF-8 BOM 保存以兼容 Windows PowerShell 5.1；若执行策略拦截，运行 `powershell -ExecutionPolicy Bypass -File .\start.ps1` 或双击 `start.bat`；也可按「快速开始」手动三步。
+- **`pip install` 慢或失败**：依赖约 50 个包；可换 PyPI 镜像重试（`pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple`）。`start.ps1` 自动安装失败时会停住并在终端给出原因，重跑 `.\start.ps1 -Reinstall` 可强制重装。
+- **一键启动后浏览器没自动打开**：直接访问终端打印的地址（默认 `http://127.0.0.1:8000`）；脚本在 `/api/health` 可用后即打开，此时页面可能还在「模型加载中…」，属正常。
 - **首次启动慢 / 卡在加载模型**：首次需下载 `small` 约 460MB（本机实测 2026-12-16 晚约 17 分钟、0.3–0.8MB/s；缓存命中后约 6–15 秒加载，见 `docs/EVALUATION.md §9.2`）；查看终端日志，或设置 `HF_ENDPOINT=https://hf-mirror.com`；若长时间无进展可换网络/代理，或把已有 `~/.cache/huggingface/hub/models--Systran--faster-whisper-small` 复制过去（仓库内不含权重）。加载完成前 `GET /api/health` 已可秒回（`asr.ready=false`）；**页面会如实显示「本地引擎 · 模型加载中…」并提示首次下载，就绪后自动变「就绪」**（不会误报就绪；见 `docs/LOADING_UI_CHECK.md`）。
 - **全新安装后 `/api/asr` 返回 500，日志 `TypeError: open() got an unexpected keyword argument 'metadata_errors'`**：装到了 PyAV 19，faster-whisper 1.2.1 不支持；执行 `pip install "av<17"`（`requirements.txt` 已加 `av>=14,<17` 约束，2026-12-16 全新 venv 复测发现）。
 - **端口被占用**：`PORT=8010 python app.py`；或结束占用 8000 的旧进程。

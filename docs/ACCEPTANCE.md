@@ -1,12 +1,12 @@
 # EchoWay 验收清单（Acceptance）
 
 > 适用于线上初赛原型：`python app.py` 后访问 `http://127.0.0.1:8000`。  
-> 勾选依据只来自**实际执行过的验证**：`tools/ui_e2e.py`（Playwright 端到端，报告 [`E2E_REPORT.md`](E2E_REPORT.md)）、`tools/a11y_audit.py`（[`A11Y_REPORT.md`](A11Y_REPORT.md)）、`tools/state_probes.py`（离线/无麦克风权限探针，[`DEGRADED_PROBES.md`](DEGRADED_PROBES.md)）、`server/smoke_test.py`（48 项，摘要见 [`EVALUATION.md`](EVALUATION.md) §2）、`tools/record_demo.py`（视频 + 抽帧 OCR 核对，见 [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md)），以及人工验证（逐项标注）。  
+> 勾选依据只来自**实际执行过的验证**：`tools/ui_e2e.py`（Playwright 端到端，报告 [`E2E_REPORT.md`](E2E_REPORT.md)）、`tools/a11y_audit.py`（[`A11Y_REPORT.md`](A11Y_REPORT.md)）、`tools/state_probes.py`（离线/无麦克风权限探针，[`DEGRADED_PROBES.md`](DEGRADED_PROBES.md)）、`server/smoke_test.py`（48 项，摘要见 [`EVALUATION.md`](EVALUATION.md) §2）、`tools/record_demo.py`（视频 + 抽帧 OCR 核对，见 [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md)）、`tests/`（单元测试 27+8 项）与 `tools/link_audit.py`（见 [`EVALUATION.md`](EVALUATION.md) §9.3），以及人工验证（逐项标注）。  
 > 状态：✅ 已验证 · ⚠️ 部分验证/仅代码路径 · ⬜ 未验证（不写成已完成）。
 
 ## A. 可运行性
 - [x] **A1** 单命令启动：`python app.py`（或 `python -m server`）在 8000 端口提供 API + 静态页；README 写明依赖安装与首次启动耗时。  
-  *证据*：`GET /` 200；`GET /api/health` 22ms；`health.asr.load_ms` 约 4–8s（见 EVALUATION §7/冒烟日志）；README「快速开始」与排障。**全新克隆 + 全新 venv 按 README 复现 48/48 通过**（`docs/EVALUATION.md §9.2`，2026-12-16：pip 约 10 分钟、首次模型下载约 17 分钟；发现并修复 `av 19` 与 faster-whisper 1.2.1 不兼容 → `requirements.txt` 固定 `av>=14,<17`）。
+  *证据*：`GET /` 200；`GET /api/health` 22ms；`health.asr.load_ms` 约 4–8s（见 EVALUATION §7/冒烟日志）；README「快速开始」与排障。**全新克隆 + 全新 venv 按 README 复现 48/48 通过**（`docs/EVALUATION.md §9.2`，2026-12-16：pip 约 10 分钟、首次模型下载约 17 分钟；发现并修复 `av 19` 与 faster-whisper 1.2.1 不兼容 → `requirements.txt` 固定 `av>=14,<17`）。12-17 新增一键启动 `start.ps1/.bat/.sh`（自动建 venv/装依赖/起服务/开浏览器），`start.ps1` 已实机验证（`EVALUATION.md §9.3`）。
 - [x] **A2** 示例素材内置：`samples/` 含粤/普/英/混说 4 段音频（mp3+wav）+ 中文菜单图 + 英文告示图；`samples/gen_samples.py` 可再生成。  
   *证据*：`samples/` 目录（4 mp3、4 wav、`menu_zh.png`、`notice_en.png`、`README.md`、`gen_samples.py`）。
 - [x] **A3** `GET /api/health` 秒回，`status=ok`，`asr/translate/tts/ocr` 各引擎状态与 `voices`（7 个）；前端 `engine-status[data-state]` 由 loading → ready。  
@@ -70,20 +70,22 @@
 
 ## G. 复现与材料
 - [x] **G1** README：问题、架构图、安装/启动/测试命令、模型清单与体积、隐私说明、已知限制。  
-  *证据*：`README.md`（含"实测性能与取舍""隐私与数据流""已知限制"三节；并写明首次下载耗时与 PyAV 排障）；`docs/EVALUATION.md §9.2` 记录了按 README 在全新环境复现的过程与修正。
+  *证据*：`README.md`（含"实测性能与取舍""隐私与数据流""已知限制"三节；并写明首次下载耗时、PyAV 与一键启动排障）；`docs/EVALUATION.md §9.2` 记录了按 README 在全新环境复现的过程与修正；12-17 增加一键启动与单测/CI/链接审计说明（`§9.3`）。
 - [x] **G2** 录制：`docs/demo/echoway-demo-60s.mp4`（≈1 分钟）与 `docs/demo/echoway-walkthrough.mp4`（2–3 分钟），含旁白与中文字幕。  
   *证据*：61.1s / 2:53（9.8MB）；`.srt` 与旁白 json；抽帧 OCR 核验见 [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) §C。
 - [x] **G3** 评测记录：`docs/EVALUATION.md`（ASR 样本/耗时/语言识别、翻译延迟、TTS/OCR 实测、错误路径、已知限制）。  
   *证据*：`docs/EVALUATION.md`（28.8KB）。
 - [x] **G4** 仓库有真实提交历史，README/演示/代码一致；无密钥、无大模型权重入库。  
-  *证据*：`git log`（12-16 的多次真实开发提交；12-17/18 的 D2/D3 提交按计划继续）；`.gitignore` 排除 `_research/`、`.cache/`；仓库不含权重/密钥（模型在 `~/.cache/huggingface` 首次下载）。
+  *证据*：`git log`（12-16 的 13 次、12-17 的 3 次真实开发提交；12-18 的 D3 提交按计划继续）；`.gitignore` 排除 `_research/`、`.cache/`；仓库不含权重/密钥（模型在 `~/.cache/huggingface` 首次下载）。
+- [x] **G5**（12-17 工程化）一键启动、单元测试、前端自测、文档链接审计、GitHub Actions CI。  
+  *证据*：`start.ps1` 实机验证 + 全新克隆自动建 venv（`EVALUATION.md §9.3`）；`tests/test_core.py` 27/27、`tests/test_web_utils.mjs` 8/8、`tools/link_audit.py` 0 断链；`.github/workflows/ci.yml` 每次 push 自动运行（结果见 Actions 页）。
 
 ## 未完成 / 待办（如实列出）
 
-- ⬜ **真实用户测试**（D2 12-17 计划：3 位同学试用并写 `docs/USER_TEST.md`）——**尚未进行**，本清单与 README 不虚构。
+- ⬜ **真实用户测试**（D2 12-17 计划：3 位同学试用并写 `docs/USER_TEST.md`）——**暂缓，尚未进行**（待队员安排，方案与记录表保留在 `docs/USER_TEST.md`），本清单与 README 不虚构。
 - ⬜ **真实断网演练**（翻译/TTS 降级已做单测模拟 + 代码路径审查；页面离线态与麦克风拒绝已由真实浏览器探针验证；未拔网线实测）。
 - ⬜ **真机移动端 / Safari / iOS / Android** 实机验证（已做 390×844 视口审计）。
 - ⬜ **按住说话 / 空格键说话** 纳入 `ui_e2e.py` 自动项（当前由前端自测覆盖）。
 - ⬜ **上传本地图片 → 出结果** 的端到端自动用例（当前示例走同一真实链路；上传入口与错误路径已验证）。
 - ⬜ **并发/多用户压测**、`medium/large` 模型、GPU 部署、流式 ASR（见 EVALUATION §9）。
-- ⬜ **D2 / D3（12-17、12-18）**：真实使用测试、问题修复复测、CP3 提交与路演材料。
+- ⬜ **D3（12-18）**：继续真实提交（使近 7 天提交覆盖第 3 天，满足 CP2 活跃度）→ CP2 通过 → CP3 提交与路演材料；真实用户测试待定。
