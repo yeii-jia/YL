@@ -322,7 +322,7 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 
 ```powershell
 # 一键启动（Windows）：.\start.ps1（或双击 start.bat；macOS/Linux: bash start.sh）
-python -m unittest discover -s tests -p "test_*.py"   # 单元测试 27 项（无需服务）
+python -m unittest discover -s tests -p "test_*.py"   # 单元测试 36 项（无需服务）
 node tests/test_web_utils.mjs                          # 前端自测 8 项（无需服务）
 python tools/link_audit.py                             # 文档站内链接审计
 python -m pip install -r requirements.txt
@@ -330,6 +330,8 @@ python app.py                               # 终端 1（默认 127.0.0.1:8000�
 python server/smoke_test.py                 # 终端 2：48 项冒烟（约 90–120s）
 # 原始日志：_research/smoke.log、_research/server_run.log
 # 基准（研究用）：python _research/bench_asr.py --models base,small --vad 1
+# 可选：接入赛事官方 OpenDev 模型（Key 只放本机环境变量或 .env，见 .env.example）
+#   $env:ECHOWAY_OPENDEV_API_KEY='sk-...'; python app.py    # 默认模型 deepseek-v4-flash
 ```
 
 ## 11. 与验收清单的对应（后端/评测范围）
@@ -350,6 +352,80 @@ python server/smoke_test.py                 # 终端 2：48 项冒烟（约 90�
 | F1 后端离线不白屏 | （前端范围） | `/api/health` 可达性由前端处理 |
 | F2 翻译失败仍显示原文并标注；TTS 失败不阻塞 | ✅（API 契约） | `{text:null,error}` / `tts:null+tts_error`；前端据此回显原文；见 §4.4/§8 |
 | G3 评测记录（ASR 样本/耗时/语言识别、翻译、TTS/OCR） | ✅ | 本文 |
-| G4 无密钥、无大模型权重入库 | ✅ | 仓库无权重、无 key；模型在用户 `~/.cache` 首次联网下载 |
+| G4 无密钥、无大模型权重入库 | ✅ | 仓库无权重、无 key；Whisper/RapidOCR 模型在用户 `~/.cache` 首次联网下载；可选 `ECHOWAY_OPENDEV_API_KEY` 只存本机环境变量/`.env`（已 gitignore），不进前端、不入库（`git grep -i "sk-rf"` 为空；见 §12.6） |
 
 > UI 相关验收（B4/B5/B7、C 系列交互、D 无障碍、E1/E2、F3/F4、G2 录制）由 lead 的 `tools/ui_e2e.py` / `tools/a11y_audit.py` / `tools/record_demo.py` 记录，见 `docs/E2E_REPORT.md` 等。
+
+## 12. 赛事官方 OpenDev 模型接入（2026-12-20）
+
+### 12.1 背景与设计
+
+CP1 通过后，平台为每位队员开通赛事官方 **OpenDev 通行证**（`credits.next-router.org`，每个检查点 US$100 额度；邮件原文见提醒，`openi`/`opendev` 字段在 `/api/credits`）。额度通过 OpenAI 兼容端点 `https://api.openai-next.com/v1` 提供（`/v1/models` 实测 **434 个模型**：Claude / GPT / Gemini / DeepSeek / Qwen / GLM / 图像与视频模型等）。使用规则要求：**Key 仅限本人、本机/自写程序直接调用**，不得交给他人或接入 NewAPI / OneAPI / sub2api 等中转聚合系统——本项目是本地单机应用，服务端直接调用，不提供公网代理，符合规则。
+
+目标：用官方额度提升翻译质量（粤语混说、菜单/告示术语）并验证真实可用性，同时保留无 Key 时可用。
+
+实现（`server/translate.py` / `server/config.py` / `server/app.py`）：
+
+- 新增提供方 `opendev`：`POST {base}/chat/completions`，`Authorization: Bearer $ECHOWAY_OPENDEV_API_KEY`，默认模型 `deepseek-v4-flash`（`ECHOWAY_OPENDEV_MODEL` 可换）、超时 25s。普通文本走 `system`（严格译文要求）→ `user`；单句/多目标逐目标调用。
+- 默认链 `auto`：**有 Key → `["opendev", "mymemory"]`；无 Key → `["mymemory"]`**（`ECHOWAY_TRANSLATE_PROVIDER=opendev|mymemory|local` 可强制）。`opendev` 失败（401/429/超时/空文本/非法 JSON）会把失败原因写入错误串并回退 `mymemory`（再本地 NMT，若开启）；`translations[*].provider` 如实标注 `opendev` / `mymemory` / `cache` / `passthrough`。
+- **图片批量**：同一目标语言的整图行文本在一次请求内翻译（`translate_many` → `_translate_opendev_batch`，按行编号 JSON 输出）；批量失败（长度不符/空行/非 JSON）自动回退逐条 `translate_text`（逐行 MyMemory），某行仍失败则 `text:null` 不阻塞其他行。
+- 缓存：key 带 provider 命名空间（`opendev:`），不与 MyMemory 缓存混用；命中返回 `provider="cache", ms=0`。
+- 安全：Key 只从环境变量 `ECHOWAY_OPENDEV_API_KEY`（或本地 `.env`，已 gitignore）读取；`/api/health` 只暴露 `enabled/model/base_url/timeout_sec`，**不回显 Key**；日志不打印 Key；仓库新增 `.env.example`（占位符）；`git grep -i "sk-rf"` 无命中。
+
+### 12.2 模型选型实测（直连 3 句：混说→en / 菜单→en / 告示→zh，单次耗时 ms）
+
+| 模型 | 混说→en | 菜单→en | 告示→zh | 备注 |
+|---|---|---|---|---|
+| `deepseek-v4-flash` | 1924 | 2152 | 2088 | 质量好、稳定，**选用** |
+| `gpt-5.4-mini` | 2746 | 3038 | 2252 | 质量好，略慢 |
+| `glm-5.3-flash` | 2715 | 6031 | 3457 | 波动大 |
+| `qwen3.8-flash` | 3699 | 12534 | 4242 | 明显偏慢（有长尾） |
+| `deepseek-v4.1-flash` | 3888 | 5003（空） | 4153 | 慢且出现空译文，弃用 |
+
+### 12.3 在线实测（12-20 10:01–10:08，本机，OpenDev 开启，8000 端口）
+
+`/api/translate`（单句）：
+
+| 句子 | 端到端 | 翻译阶段 | 译文（`deepseek-v4-flash`） |
+|---|---|---|---|
+| 混说→en | 3082ms | 3042ms | "Today we will talk about Large Language Model applications and how to do Real-Time Translation." |
+| 告示→zh | 4040ms | 4016ms | "黑客松工作坊——301室，下午2点。请携带笔记本电脑。" |
+| 菠萝油 $12→en | 3045ms | 3039ms | "Pineapple bun with butter $12" |
+| 同句重复 | 5–26ms | 0ms（cache） | — |
+
+`/api/utterance`（冷翻译、冷 TTS）：
+
+| 输入 | 端到端 | 翻译阶段（opendev） | TTS |
+|---|---|---|---|
+| `lecture_yue.mp3` yue→en | 11935ms | 2557ms | en-US-AriaNeural 2662ms |
+| `lecture_en.mp3` en→zh | 10260ms | 2860ms | zh-CN-XiaoxiaoNeural 2216ms |
+
+`/api/image/translate`（冷 / 热）：
+
+| 输入 | 冷启动总耗时 | OCR | 翻译（批量） | TTS | 热缓存 |
+|---|---|---|---|---|---|
+| 菜单 `menu_zh.png`（13 行，my_lang=en） | **9193ms** | 3100ms | 3792ms（13 行一次批量：11 opendev + 1 cache + 1 passthrough） | Aria 2206ms | 1411ms |
+| 告示 `notice_en.png`（6 行，my_lang=zh） | **8401ms** | 2563ms | 3333ms（6 行一次批量） | Xiaoxiao 2416ms | 1441ms |
+
+对比旧链路（12-16，MyMemory 逐行）：菜单冷 12.05s → **9.2s**，告示冷 10.4s → **8.4s**（整图由 13/6 次串行请求变为 1 次批量请求）。单句翻译阶段 OpenDev 2.5–4.0s，略慢于 MyMemory 常态 0.8–1.1s（但无首轮 5.7s 限速长尾）；翻译质量（尤其粤语混说与术语统一）更好。
+
+### 12.4 复验
+
+| 项目 | 结果 |
+|---|---|
+| 冒烟（12-20 10:07） | **48/48 通过**（asr 6/6 平均 4461ms；utterance 4/4 平均 4900ms；image 4/4 平均 1023ms；translate 8/8 平均 9ms、tts 5/5 平均 7ms（命中缓存）；errors 15/15 平均 7ms；`health.translate`: provider=opendev、local=False）。修复测试两处环境敏感断言：菜单 TTS 文案 `pineapple bun` 不区分大小写（OpenDev 输出 "Pineapple bun with butter"）；整图翻译缓存命中时 `translate_ms=0` 合法。 |
+| E2E（12-20 10:08） | **25/25 通过**（`docs/E2E_REPORT.md`）：B1 7.1s（ASR 6.8s、MT/TTS 缓存）、B2 4.5s（ASR 4.5s、缓存）、C1 13 行 4.9s、C2 6 行且旧结果清空；截图 01–09 已更新。 |
+| 单元测试 | **36/36**（新增 8 项：带 OpenDev 的 provider 顺序、无 Key 跳过、`_clean_llm_text`、单句+缓存、opendev 失败回退 mymemory、批量、批量失败回退逐条、批量解析）；`node tests/test_web_utils.mjs` 8/8；`link_audit` 20 文件 87 链接 0 断链。 |
+| 无 Key 启动（8015） | `health.translate`: provider=`mymemory`、order=`["mymemory"]`、opendev.enabled=false、local=false；`/api/translate` 由 mymemory 返回——无 Key 时行为与 12-16 一致。 |
+| MyMemory 对比（同时刻直连 3 句） | 混说 1895ms → "Today, we're going to talk about Large Language Model applications and how to do Real-Time Translation."；菠萝油 1671ms → "Pineapple Bun with Butter $12"；告示 1589ms → "黑客马拉松工作坊 — 301室，下午2点。请携带您的笔记本电脑。"。三句简单样本两者均可接受；OpenDev 胜在整图批量一致性/术语统一与更稳（无 5.7s 首轮长尾），MyMemory 胜在单句更快且免 Key。 |
+
+### 12.5 官方额度里的 ASR / TTS 为何未采用
+
+实测（直连 `/v1/audio/transcriptions`、`/v1/audio/speech` 等）：`whisper-1` 识别 yue 6.2s（输出繁体、不更快）/ mixed 4.7s，与本地 small（4.4–6.0s）相当或更慢；`gpt-4o-mini-transcribe`、`gpt-4o-transcribe` 返回 `upstream_rate_limit`（上游过载）；`tts-1` 全部上游过载；`qwen3-tts-flash`（Cherry）4.9–5.6s，慢于 edge-tts 1.2–2.4s。结论：**只把官方额度用在 LLM 翻译**；ASR 保留本地 Whisper（隐私 + 稳定），TTS 保留 edge-tts。官方额度中的图像/视频模型与赛道四当前产品形态无关，未接入。
+
+### 12.6 合规与限制
+
+- Key 仅存本机环境变量/`.env`（gitignore）；仓库、前端、日志、视频、文档均不含 Key；未接入任何中转/聚合；不向他人分发。
+- 若 OpenDev 限流/超时/额度用尽：自动回退 MyMemory（`provider` 如实标注），不影响可用性；回退路径由单测与无 Key 启动验证。
+- 图片批量请求把整图 6–13 行文本放一个请求，已验证；行数特别多/超长图片的 token 上限未压测。
+- 官方翻译为在线调用：待翻译文本现在默认发往 `api.openai-next.com`（OpenDev），未配置 Key 时发往 MyMemory；界面与 README 隐私表已同步更新。

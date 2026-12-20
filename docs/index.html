@@ -69,15 +69,16 @@
 <div class="card"><h2>如實說明</h2><p>這是一個<b>本地單機應用</b>（非公網在線 Demo）：需在自己電腦上 <code>python app.py</code> 運行（Windows 可雙擊 <code>start.bat</code> 一鍵啟動；見 README）。本頁提供兩版真實錄製影片與截圖；評審可按 README 在 5 分鐘內本機複現。</p></div>
   </div>
 
-  <h2 style="font-size:1.15rem;margin:30px 0 4px">本機實測摘要（2026-12-16 · Ryzen 7 7735H · 無 GPU）</h2>
+  <h2 style="font-size:1.15rem;margin:30px 0 4px">本機實測摘要（2026-12-16 首測 · 12-20 復測 · Ryzen 7 7735H · 無 GPU）</h2>
   <table>
     <tr><th>項目</th><th>結果</th><th>證據</th></tr>
     <tr><td>後端 smoke</td><td><b>48/48 通過</b></td><td>server/smoke_test.py</td></tr>
     <tr><td>E2E（真實 Chrome）</td><td><b>25/25 通過</b></td><td>docs/E2E_REPORT.md</td></tr>
     <tr><td>無障礙靜態審計</td><td>桌面 + 移動 6 視圖 <b>0 問題</b></td><td>docs/A11Y_REPORT.md</td></tr>
     <tr><td>降級探針</td><td>後端離線 / 麥克風被拒 均可讀提示 + 替代路徑</td><td>docs/DEGRADED_PROBES.md</td></tr>
-    <tr><td>單句端到端</td><td>約 10–19s/句（用戶視角）；後端單請求 5.6–8.4s（空閒）</td><td>docs/EVALUATION.md</td></tr>
-    <tr><td>拍照翻譯</td><td>選單 13 行 / 告示 6 行全中，9.5–14.0s（冷）</td><td>docs/EVALUATION.md §6</td></tr>
+    <tr><td>翻譯引擎</td><td>賽事官方 OpenDev 大模型 <code>deepseek-v4-flash</code>（無 Key 自動回退 MyMemory）；整圖一批翻</td><td>docs/EVALUATION.md §12</td></tr>
+    <tr><td>單句端到端</td><td>冷 10–15s/句、熱 4.5–7.1s（用戶視角）；12-20 復測 B1 7.1s</td><td>docs/EVALUATION.md §12</td></tr>
+    <tr><td>拍照翻譯</td><td>選單 13 行 / 告示 6 行全中，9.2 / 8.4s（12-20 冷；原鏈路 12.0 / 10.4s）</td><td>docs/EVALUATION.md §6、§12</td></tr>
   </table>
 
   <div class="shots">

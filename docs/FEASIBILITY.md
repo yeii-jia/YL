@@ -3,6 +3,8 @@
 > EchoWay 一路同声 · v0.1.0 · 实测日期 **2026-12-16**（Asia/Shanghai）
 > 本文所有数字均来自本机真实运行日志，未做理想化估计；原始日志/基准 JSON 在 `_research/`（已 gitignore，不入库），可复现命令见文末。
 > 配套的测试记录见 [`EVALUATION.md`](EVALUATION.md)。
+>
+> **2026-12-20 更新**：CP1 通过后拿到赛事官方 OpenDev 额度，翻译主链已改为官方 OpenDev 大模型（`deepseek-v4-flash`，整图批量；未配置 Key/失败时回退 MyMemory），冒烟 48/48 与 E2E 25/25 复跑通过。本文档保留 12-16 的选型与可行性记录（当时无 API Key 前提下的结论仍成立，作为回退链路数据）；新接入的模型选型、实测与合规见 [`EVALUATION.md`](EVALUATION.md) 节 12。
 
 ## 0. 结论速览（TL;DR）
 

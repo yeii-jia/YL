@@ -22,7 +22,14 @@
   "name": "EchoWay",
   "version": "0.1.0",
   "asr": { "engine": "faster-whisper", "model": "small", "device": "cpu", "compute_type": "int8", "ready": true, "load_ms": 2300 },
-  "translate": { "provider": "mymemory", "fallback": "local", "ready": true },
+  "translate": {
+    "provider": "opendev",
+    "fallback": "mymemory",
+    "ready": true,
+    "provider_order": ["opendev", "mymemory"],
+    "opendev": { "enabled": true, "model": "deepseek-v4-flash", "base_url": "https://api.openai-next.com/v1", "timeout_sec": 25 },
+    "local": { "ready": false, "enabled": false, "mode": "off" }
+  },
   "tts": { "provider": "edge-tts", "ready": true },
   "ocr": { "engine": "rapidocr", "ready": true },
   "voices": [
@@ -38,6 +45,7 @@
 }
 ```
 `ready` 为 false 时仍可启动服务（端点会返回可读错误）。**音色列表以 serverside 为准**，前端不要写死（可内置同一份兜底）。
+`translate` 提供方由环境变量决定：默认 `auto`——配置了 `ECHOWAY_OPENDEV_API_KEY` 时 `provider="opendev"`（主）`fallback="mymemory"`；未配置时 `provider="mymemory"`；也可用 `ECHOWAY_TRANSLATE_PROVIDER=opendev|mymemory|local` 强制。`opendev` 块只暴露 `enabled/model/base_url/timeout_sec`，**不回显 Key**。
 
 ---
 
@@ -76,12 +84,12 @@
 {
   "source": "zh",
   "translations": {
-    "en": { "text": "Good morning everyone, welcome to today's class.", "ms": 420, "provider": "mymemory" }
+    "en": { "text": "Good morning everyone, welcome to today's class.", "ms": 2610, "provider": "opendev" }
   },
-  "total_ms": 420
+  "total_ms": 2610
 }
 ```
-失败时回退链：`mymemory` → 本地 NMT（若已安装/已下载）→ 503 错误。缓存命中时 `ms` 为 0 且 `provider` 可为 `"cache"`。
+默认回退链：`opendev`（若配置 Key）→ `mymemory` → 本地 NMT（若已安装/已下载）→ 503 错误；失败时 `translations[tgt]` 为 `{ "text": null, "error": "翻译失败（zh→en）：opendev: …；mymemory: …" }`。缓存命中时 `ms` 为 0 且 `provider` 可为 `"cache"`。`provider` 字段取值：`opendev` / `mymemory` / `local` / `cache` / `passthrough`（同语系或空文本原样返回）。
 
 ---
 
@@ -114,7 +122,7 @@
     "segments": []
   },
   "translations": {
-    "en": { "text": "Good morning everyone, welcome to today's class.", "ms": 420, "provider": "mymemory" }
+    "en": { "text": "Good morning everyone, welcome to today's class.", "ms": 2610, "provider": "opendev" }
   },
   "tts": {
     "lang": "en",
@@ -154,7 +162,7 @@
       "source": "菠萝油",
       "box": [[120, 210], [260, 210], [260, 270], [120, 270]],
       "score": 0.98,
-      "translations": { "en": { "text": "Pineapple bun", "ms": 200, "provider": "mymemory" } }
+      "translations": { "en": { "text": "Pineapple bun", "ms": 280, "provider": "opendev" } }
     }
   ],
   "tts": {
@@ -169,7 +177,7 @@
 ```
 - `box` 为原图像素坐标 4 点（左上、右上、右下、左下）。
 - `source_lang`: `zh`（中文/粤语为主）| `en` | `mixed`。
-- 翻译策略：逐行翻译（每行尽量短）；`targets` 含 `en` 时英文译文；含 `zh` 时中文译文。若行本身已是目标语言，可原样返回。
+- 翻译策略：逐行翻译（每行尽量短）；`targets` 含 `en` 时英文译文；含 `zh` 时中文译文。若行本身已是目标语言，可原样返回。**OpenDev 为主时，同一目标语言的全部行在一次批量请求内完成**（`translate_ms` 为整批耗时，非逐行求和）；某行失败会回退 MyMemory 逐条补译，仍失败则该行 `text: null`。`translate_ms` 命中翻译缓存时可为 0。
 - TTS 文本为所有行译文按顺序拼成的一段（过长时截断到约 300 字），`audio_url` 同上。
 - 失败时：整图 OCR 失败 → 400/422 JSON；翻译失败时译文 `text: null`，仍返回 OCR 行。
 
