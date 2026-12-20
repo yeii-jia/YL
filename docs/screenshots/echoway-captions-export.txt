@@ -1,13 +1,13 @@
 # 一路同声 EchoWay · 同传笔记
 
-- 导出时间：2026-12-16 16:22:43
+- 导出时间：2026-12-20 10:08:28
 - 记录句数：2 句
-- 我的收听语言：普通话（普通话 · 晓晓（女声） · 语速 0%）
+- 我的收听语言：普通话（普通话 · 晓晓（女声） · 语速 +0%）
 - 链路：本机 Whisper ASR → 在线翻译 → edge 神经 TTS；音频不离开设备
 
 ---
 
-## 01 · 16:21:39 · 粤语 · 粤语课堂
+## 01 · 10:07:50 · 粤语 · 粤语课堂
 
 **原文**
 
@@ -15,13 +15,13 @@
 
 **English**
 
-> Good morning, everyone. Welcome to today's AI class. Today, we will explore together how to use speech and images to help everyone overcome language barriers.
+> Good morning, students. Welcome to today's AI class. Today we will explore together how to use voice and images to help everyone overcome language barriers.
 
-*ASR 9.3s · MT 0.0s · TTS 5.0s · 端到端 14.3s*
+*ASR 6.8s · MT 0.0s · TTS 0.0s · 端到端 6.8s*
 
 ---
 
-## 02 · 16:21:52 · English · English lecture
+## 02 · 10:07:55 · English · English lecture
 
 **原文**
 
@@ -29,9 +29,9 @@
 
 **中文**
 
-> 大家好，早上好！欢迎参加今天的研讨会。在本节课中，我们将探讨语音和视觉模型如何帮助学生跟上多语种课堂的进度。
+> 大家早上好，欢迎参加今天的研讨会。在本场会议中，我们将探讨语音和视觉模型如何帮助学生跟上多语言课堂。
 
-*ASR 7.0s · MT 0.0s · TTS 4.4s · 端到端 11.4s*
+*ASR 4.5s · MT 0.0s · TTS 0.0s · 端到端 4.5s*
 
 ---
 
