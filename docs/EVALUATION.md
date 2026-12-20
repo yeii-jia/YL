@@ -419,6 +419,8 @@ CP1 通过后，平台为每位队员开通赛事官方 **OpenDev 通行证**（
 | 无 Key 启动（8015） | `health.translate`: provider=`mymemory`、order=`["mymemory"]`、opendev.enabled=false、local=false；`/api/translate` 由 mymemory 返回——无 Key 时行为与 12-16 一致。 |
 | MyMemory 对比（同时刻直连 3 句） | 混说 1895ms → "Today, we're going to talk about Large Language Model applications and how to do Real-Time Translation."；菠萝油 1671ms → "Pineapple Bun with Butter $12"；告示 1589ms → "黑客马拉松工作坊 — 301室，下午2点。请携带您的笔记本电脑。"。三句简单样本两者均可接受；OpenDev 胜在整图批量一致性/术语统一与更稳（无 5.7s 首轮长尾），MyMemory 胜在单句更快且免 Key。 |
 
+- **平台同步（12-20 11:31）**：`POST /api/team/repo/refresh` 后 `commits_total=27`、`commits_7d=27`、`days_7d=3`（12-16/12-17/12-20）、`last_commit=09bbcbd`、`has_release=true`；CP2 自动项 `auto_ok=true`（active/run/evidence 全满足）、状态 `review`（人工审核中）；CP3 `waiting`；平台每周进度 D3 已发布（475 字）；CP2 备注已更新为含 OpenDev 接入说明。
+
 ### 12.5 官方额度里的 ASR / TTS 为何未采用
 
 实测（直连 `/v1/audio/transcriptions`、`/v1/audio/speech` 等）：`whisper-1` 识别 yue 6.2s（输出繁体、不更快）/ mixed 4.7s，与本地 small（4.4–6.0s）相当或更慢；`gpt-4o-mini-transcribe`、`gpt-4o-transcribe` 返回 `upstream_rate_limit`（上游过载）；`tts-1` 全部上游过载；`qwen3-tts-flash`（Cherry）4.9–5.6s，慢于 edge-tts 1.2–2.4s。结论：**只把官方额度用在 LLM 翻译**；ASR 保留本地 Whisper（隐私 + 稳定），TTS 保留 edge-tts。官方额度中的图像/视频模型与赛道四当前产品形态无关，未接入。
