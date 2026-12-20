@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
-"""机器翻译：MyMemory 在线翻译（主）+ 本地 Marian/OPUS NMT（回退）+ 内存缓存。
+"""机器翻译：OpenDev（NextRouter）LLM（可选主）+ MyMemory 在线翻译 + 本地 Marian/OPUS NMT（回退）+ 内存缓存。
 
 翻译链（ECHOWAY_TRANSLATE_PROVIDER）：
-  auto / mymemory : MyMemory → 本地 Marian（若已就绪）→ 抛 TranslateError（路由层转 503 或 partial 结果）
-  local           : 本地 Marian（若已就绪）→ MyMemory → 抛 TranslateError
+  auto             : 若配置 ECHOWAY_OPENDEV_API_KEY → OpenDev LLM → MyMemory → 本地 Marian（若已就绪）→ 抛 TranslateError
+  mymemory         : MyMemory →（若配置 OpenDev）OpenDev →（若本地就绪）本地 → 抛 TranslateError
+  opendev          : OpenDev LLM → MyMemory →（若本地就绪）本地 → 抛 TranslateError
+  local           : 本地 Marian（若已就绪）→ MyMemory →（若配置 OpenDev）OpenDev → 抛 TranslateError
 
 细节：
 - 中文书写同族：yue / zh 都按 zh-CN 处理；目标与源同族（yue↔zh）直接原样返回（provider=passthrough，ms=0）；
+- OpenDev（NextRouter）官方算力：OpenAI 兼容 /chat/completions，默认模型 deepseek-v4-flash；
+  用环境变量 ECHOWAY_OPENDEV_API_KEY 开启（Key 不入库、不写日志）；图片逐行翻译走一次批量请求（translate_many），
+  失败时自动回退逐条翻译链；
 - MyMemory 单次查询限制约 500 字节：长文本按句切块（≤450 字节/块），逐块翻译后按目标语言拼接；
 - MyMemory 可能返回 HTML 实体（&#39; 等）或配额警告，统一解码/识别；
 - 缓存 key = (源语族, 目标语言, 原文)，命中时 ms=0、provider="cache"；
@@ -17,6 +22,7 @@
 from __future__ import annotations
 
 import html
+import json
 import logging
 import re
 import threading
@@ -269,6 +275,133 @@ def _translate_mymemory(text: str, source: str, target: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# OpenDev（NextRouter）官方算力：OpenAI 兼容 LLM 翻译（可选，默认关闭）
+# ---------------------------------------------------------------------------
+_TARGET_NAME = {"zh": "简体中文（普通话书面语）", "en": "English"}
+_OPENDV_SINGLE_SYSTEM = (
+    "你是专业翻译，把用户给的一句话翻译成{target}。要求：忠实原意与语气；保留数字、价格、专有名词与缩写；"
+    "中文与英文混说时译成通顺的{target}；只输出译文本身，不要解释、不要引号、不要 Markdown。"
+)
+_OPENDV_BATCH_SYSTEM = (
+    "你是专业翻译，把用户给的 JSON 对象 lines 数组里的每一行翻译成{target}。"
+    "要求：逐行对应，输出 {{\"translations\": [...]}} 且长度与输入完全一致；每项只放该行译文（不合并、不增删行）；"
+    "数字、价格、专有名词保留；无文字的行原样返回；只输出 JSON，不要解释、不要 Markdown。"
+)
+
+
+def opendev_available() -> bool:
+    """是否已配置 OpenDev API Key（未配置则整条 OpenDev 链路跳过）。"""
+    return bool(config.OPENDEV_API_KEY)
+
+
+def opendev_status() -> dict:
+    """供 /api/health 展示的 OpenDev 状态（不含 Key）。"""
+    return {
+        "enabled": opendev_available(),
+        "model": config.OPENDEV_MODEL,
+        "base_url": config.OPENDEV_BASE_URL,
+        "timeout_sec": config.OPENDEV_TIMEOUT_SEC,
+    }
+
+
+def _clean_llm_text(text: str) -> str:
+    """剥掉模型可能多带的代码围栏/成对引号（保留内部内容）。"""
+    t = (text or "").strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```[A-Za-z0-9_-]*\s*", "", t)
+        t = re.sub(r"\s*```$", "", t).strip()
+    pairs = {'"': '"', "'": "'", "“": "”", "「": "」"}
+    if len(t) >= 2 and t[-1] == pairs.get(t[0]):
+        inner = t[1:-1]
+        if t[0] not in inner and t[-1] not in inner:
+            t = inner.strip()
+    return t
+
+
+def _opendev_chat(messages: list[dict], max_tokens: int = 800) -> str:
+    """调用 OpenDev（NextRouter）OpenAI 兼容 /chat/completions，返回清理后的文本。"""
+    if not opendev_available():
+        raise TranslateError("OpenDev 未配置 API Key（设置 ECHOWAY_OPENDEV_API_KEY 后启用）")
+    url = config.OPENDEV_BASE_URL + "/chat/completions"
+    payload = {
+        "model": config.OPENDEV_MODEL,
+        "messages": messages,
+        "temperature": 0,
+        "max_tokens": max_tokens,
+        "stream": False,
+    }
+    headers = {
+        "Authorization": "Bearer " + config.OPENDEV_API_KEY,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "EchoWay/0.1 (OpenDev LLM translate)",
+    }
+    try:
+        resp = requests.post(url, json=payload, headers=headers, timeout=config.OPENDEV_TIMEOUT_SEC)
+    except requests.RequestException as e:
+        raise TranslateError(f"OpenDev 网络错误：{type(e).__name__}: {e}")
+    if resp.status_code >= 400:
+        detail = " ".join((resp.text or "").split())[:200]
+        raise TranslateError(f"OpenDev 返回 {resp.status_code}：{detail or '空响应'}")
+    try:
+        content = (resp.json()["choices"][0]["message"].get("content") or "")
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        raise TranslateError(f"OpenDev 返回格式异常：{type(e).__name__}: {e}")
+    out = _clean_llm_text(content)
+    if not out:
+        raise TranslateError("OpenDev 返回空译文")
+    return out
+
+
+def _translate_opendev(text: str, source: str, target: str) -> str:
+    """单段翻译（source/target 已归一为 zh/en）。"""
+    system = _OPENDV_SINGLE_SYSTEM.format(target=_TARGET_NAME.get(target, target))
+    max_tokens = min(2000, max(256, len(text) * 3 + 128))
+    return _opendev_chat([{"role": "system", "content": system},
+                          {"role": "user", "content": text}], max_tokens=max_tokens)
+
+
+def _parse_batch_translations(raw: str, expected: int) -> list[str]:
+    """解析批量译文（JSON 对象，含 translations 数组）；异常/数量不符抛 TranslateError。"""
+    t = (raw or "").strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```[A-Za-z0-9_-]*\s*", "", t)
+        t = re.sub(r"\s*```$", "", t).strip()
+    obj = None
+    try:
+        obj = json.loads(t)
+    except ValueError:
+        m = re.search(r"\{.*\}", t, re.S)
+        if m:
+            try:
+                obj = json.loads(m.group(0))
+            except ValueError:
+                obj = None
+    if not isinstance(obj, dict) or not isinstance(obj.get("translations"), list):
+        raise TranslateError(f"OpenDev 批量返回不是合法 JSON 数组：{t[:120]!r}")
+    outs = [("" if x is None else str(x)).strip() for x in obj["translations"]]
+    if len(outs) != expected:
+        raise TranslateError(f"OpenDev 批量译文行数不匹配：{len(outs)} != {expected}")
+    if any(not o for o in outs):
+        raise TranslateError("OpenDev 批量译文含空行")
+    return outs
+
+
+def _translate_opendev_batch(texts: list[str], source: str, target: str) -> list[str]:
+    """一次请求翻译多行（保持顺序）；供图片逐行翻译使用。"""
+    if not texts:
+        return []
+    if len(texts) == 1:
+        return [_translate_opendev(texts[0], source, target)]
+    system = _OPENDV_BATCH_SYSTEM.format(target=_TARGET_NAME.get(target, target))
+    user = json.dumps({"lines": list(texts)}, ensure_ascii=False)
+    max_tokens = min(4000, max(512, sum(len(t) for t in texts) * 4 + 200))
+    raw = _opendev_chat([{"role": "system", "content": system},
+                         {"role": "user", "content": user}], max_tokens=max_tokens)
+    return _parse_batch_translations(raw, len(texts))
+
+
+# ---------------------------------------------------------------------------
 # 本地 Marian/OPUS 回退（transformers + torch，CPU）
 # ---------------------------------------------------------------------------
 class _LocalMT:
@@ -423,14 +556,17 @@ def _provider_order() -> list[str]:
     """按配置给出提供方顺序。"""
     pref = config.TRANSLATE_PROVIDER
     local_on = config.LOCAL_TRANSLATE != "off" or pref == "local"
+    od = ["opendev"] if opendev_available() else []
     if pref == "local":
-        order = ["local", "mymemory"]
+        order = ["local", "mymemory"] + od
     elif pref == "mymemory":
-        order = ["mymemory"]
+        order = ["mymemory"] + od
+    elif pref == "opendev":
+        order = od + ["mymemory"] + (["local"] if local_on else [])
     elif local_on:
-        order = ["mymemory", "local"]
+        order = od + ["mymemory", "local"]
     else:
-        order = ["mymemory"]
+        order = od + ["mymemory"]
     return order
 
 
@@ -462,7 +598,26 @@ def translate_text(text: str, source: str, target: str) -> dict:
     t0 = time.perf_counter()
     errors: list[str] = []
     for provider in _provider_order():
-        if provider == "mymemory":
+        if provider == "opendev":
+            if not opendev_available():
+                errors.append("opendev: 未配置 API Key")
+                continue
+            try:
+                out = _translate_opendev(original, src, tgt)
+                if not out:
+                    raise TranslateError("OpenDev 译文为空")
+                ms = int(round((time.perf_counter() - t0) * 1000))
+                _cache_put(key, out, "opendev")
+                log.info("翻译完成 opendev(%s) %s→%s %d 字符 %dms：%r → %r",
+                         config.OPENDEV_MODEL, src, tgt, len(original), ms, original[:40], out[:60])
+                return {"text": out, "ms": ms, "provider": "opendev"}
+            except TranslateError as e:
+                errors.append(f"opendev: {e.message}")
+                log.warning("OpenDev 翻译失败（%s→%s）：%s", src, tgt, e.message)
+            except Exception as e:  # 兜底，不让意外异常打断回退链
+                errors.append(f"opendev: {type(e).__name__}: {e}")
+                log.warning("OpenDev 翻译异常（%s→%s）：%s", src, tgt, e)
+        elif provider == "mymemory":
             try:
                 out = _translate_mymemory(original, src, tgt)
                 if not out:
@@ -507,20 +662,59 @@ def translate_many(texts: list[str], source: str, target: str,
     """批量翻译（同一语言对），保持顺序；单条失败不影响其它条目。
 
     返回列表与 texts 等长，每项为 {"text", "ms", "provider"} 或 {"text": None, "error"}。
+    若 OpenDev 是主提供方，则先尝试一次批量请求（图片逐行翻译更快）；批量失败/解析异常时回退逐条翻译链。
     """
     if not texts:
         return []
 
-    def _one(t: str) -> dict:
+    src = canonical_lang((source or "").strip().lower())
+    tgt = canonical_lang((target or "").strip().lower())
+    results: list[dict] = [{} for _ in texts]
+    pending: list[int] = []
+    for i, t in enumerate(texts):
+        raw = (t or "").strip()
+        if not raw:
+            results[i] = {"text": "", "ms": 0, "provider": "passthrough"}
+        elif src not in ("zh", "en") or tgt not in ("zh", "en") or src == tgt:
+            results[i] = {"text": raw, "ms": 0, "provider": "passthrough"}
+        else:
+            cached = _cache_get((src, tgt, raw))
+            if cached is not None:
+                results[i] = {"text": cached[0], "ms": 0, "provider": "cache"}
+            else:
+                pending.append(i)
+    if not pending:
+        return results
+
+    order = _provider_order()
+    if order and order[0] == "opendev" and opendev_available():
+        t0 = time.perf_counter()
         try:
-            return translate_text(t, source, target)
+            outs = _translate_opendev_batch([texts[i].strip() for i in pending], src, tgt)
+            ms = int(round((time.perf_counter() - t0) * 1000))
+            for i, out in zip(pending, outs):
+                _cache_put((src, tgt, texts[i].strip()), out, "opendev")
+                results[i] = {"text": out, "ms": ms, "provider": "opendev"}
+            log.info("批量翻译完成 opendev %s→%s %d 行 %dms", src, tgt, len(pending), ms)
+            return results
+        except TranslateError as e:
+            log.warning("OpenDev 批量翻译失败，回退逐条翻译链：%s", e.message)
+        except Exception as e:  # 兜底：批量解析/网络异常都走逐条回退
+            log.warning("OpenDev 批量翻译异常，回退逐条翻译链：%s: %s", type(e).__name__, e)
+
+    def _one(i: int) -> dict:
+        try:
+            return translate_text(texts[i], source, target)
         except TranslateError as e:
             return {"text": None, "error": e.message, "ms": 0}
         except Exception as e:  # pragma: no cover
             return {"text": None, "error": f"{type(e).__name__}: {e}", "ms": 0}
 
-    if len(texts) == 1:
-        return [_one(texts[0])]
-    n = min(workers or config.MYMEMORY_WORKERS, len(texts), 4)
+    if len(pending) == 1:
+        results[pending[0]] = _one(pending[0])
+        return results
+    n = min(workers or config.MYMEMORY_WORKERS, len(pending), 4)
     with ThreadPoolExecutor(max_workers=max(1, n), thread_name_prefix="mt") as ex:
-        return list(ex.map(_one, texts))
+        for i, r in zip(pending, ex.map(_one, pending)):
+            results[i] = r
+    return results

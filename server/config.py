@@ -115,6 +115,19 @@ LOCAL_EN_ZH_MODEL = os.environ.get("ECHOWAY_LOCAL_EN_ZH_MODEL", "Helsinki-NLP/op
 LOCAL_TRANSLATE_MAX_CHARS = _env_int("ECHOWAY_LOCAL_TRANSLATE_MAX_CHARS", 400)
 
 # ---------------------------------------------------------------------------
+# OpenDev（NextRouter）官方算力：OpenAI 兼容 LLM 翻译（可选，默认关闭）
+# ---------------------------------------------------------------------------
+# 赛事提供的 OpenDev 通行证可用 OpenAI 兼容协议调用大模型：
+#   BASE URL https://api.openai-next.com/v1（带 /v1），Authorization: Bearer <key>
+# 设置 ECHOWAY_OPENDEV_API_KEY 后启用；它作为翻译主提供方（优先于 MyMemory），
+# 失败时自动回退 MyMemory（及本地回退，如开启）。Key 只从环境变量读取，绝不写入仓库。
+OPENDEV_API_KEY = os.environ.get("ECHOWAY_OPENDEV_API_KEY", "").strip()
+OPENDEV_BASE_URL = (os.environ.get("ECHOWAY_OPENDEV_BASE_URL", "https://api.openai-next.com/v1").strip()
+                    or "https://api.openai-next.com/v1").rstrip("/")
+OPENDEV_MODEL = os.environ.get("ECHOWAY_OPENDEV_MODEL", "deepseek-v4-flash").strip() or "deepseek-v4-flash"
+OPENDEV_TIMEOUT_SEC = _env_int("ECHOWAY_OPENDEV_TIMEOUT_SEC", 25)
+
+# ---------------------------------------------------------------------------
 # TTS（edge-tts）
 # ---------------------------------------------------------------------------
 TTS_TIMEOUT_SEC = _env_int("ECHOWAY_TTS_TIMEOUT_SEC", 20)

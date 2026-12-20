@@ -109,7 +109,8 @@ def test_health(base: str):
     record("health", "GET /api/health", ok, ms,
            f"asr={h.get('asr', {}).get('model')}/{h.get('asr', {}).get('compute_type')} "
            f"load_ms={h.get('asr', {}).get('load_ms')} ocr={h.get('ocr', {}).get('load_ms')}ms "
-           f"translate={h.get('translate', {}).get('provider')} local={h.get('translate', {}).get('local', {}).get('ready')}")
+           f"translate={h.get('translate', {}).get('provider')} local={h.get('translate', {}).get('local', {}).get('ready')} "
+           f"opendev={h.get('translate', {}).get('opendev', {}).get('enabled')}/{h.get('translate', {}).get('opendev', {}).get('model')}")
     # health 必须秒回（不得触发模型加载）：本地 < 500ms
     record("health", "GET /api/health 秒回(<500ms)", ms < 500, ms, f"{ms:.0f} ms")
 
@@ -215,7 +216,7 @@ def test_translate(base: str):
         ok = (
             r.status_code == 200
             and j.get("source") in ("zh", "en", "yue")
-            and isinstance(tr.get("ms"), int) and tr.get("provider") in ("mymemory", "local", "cache", "passthrough")
+            and isinstance(tr.get("ms"), int) and tr.get("provider") in ("mymemory", "local", "cache", "passthrough", "opendev")
             and len(out) > 0 and len(hit) >= 1
             and isinstance(j.get("total_ms"), int)
         )
@@ -324,7 +325,7 @@ def test_utterance(base: str):
         ok = (
             r.status_code == 200
             and asr.get("language") == "yue" and len(asr.get("text", "")) > 5
-            and bool(tr.get("text")) and tr.get("provider") in ("mymemory", "local", "cache")
+            and bool(tr.get("text")) and tr.get("provider") in ("mymemory", "local", "cache", "opendev")
             and tts.get("lang") == "en" and tts.get("voice") == "en-US-GuyNeural"
             and tts.get("text") == tr.get("text") and audio_ok
             and isinstance(j.get("total_ms"), int) and j.get("id", "").startswith("u_")
@@ -447,10 +448,11 @@ def test_image(base: str, skip: bool = False):
         and all(len(ln.get("box", [])) == 4 for ln in lines)
         and j.get("width") == 1080 and j.get("height") == 1640
         and isinstance(j.get("ocr_ms"), int) and j.get("ocr_ms") > 0
-        and isinstance(j.get("translate_ms"), int) and j.get("translate_ms") > 0
+        # 翻译层缓存命中（同进程已翻译过同一菜单）时 translate_ms 合法地为 0；冷启动要求 > 0
+        and isinstance(j.get("translate_ms"), int) and j.get("translate_ms") >= 0
         # a) my_lang=en → 读英文译文；不匹配的粤语音色被纠正为 en-US-AriaNeural
         and tts.get("lang") == "en" and tts.get("voice") == "en-US-AriaNeural"
-        and "Pineapple Bun" in read_en and "菠萝油" not in read_en
+        and "pineapple bun" in read_en.lower() and "菠萝油" not in read_en
         and audio_ok
         and j.get("id", "").startswith("i_") and isinstance(j.get("total_ms"), int)
         # b) my_lang=yue → 读中文原文；保留粤语音色 WanLung

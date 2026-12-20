@@ -173,6 +173,7 @@ class TranslateHelpersTest(unittest.TestCase):
         self._patches = [
             mock.patch.object(config, "TRANSLATE_PROVIDER", "mymemory"),
             mock.patch.object(config, "LOCAL_TRANSLATE", "off"),
+            mock.patch.object(config, "OPENDEV_API_KEY", ""),
         ]
         for p in self._patches:
             p.start()
@@ -289,7 +290,8 @@ class TranslateHelpersTest(unittest.TestCase):
     def test_provider_order(self):
         def order(pref: str, local: str) -> list[str]:
             with mock.patch.object(config, "TRANSLATE_PROVIDER", pref), \
-                 mock.patch.object(config, "LOCAL_TRANSLATE", local):
+                 mock.patch.object(config, "LOCAL_TRANSLATE", local), \
+                 mock.patch.object(config, "OPENDEV_API_KEY", ""):
                 return translate.provider_order()
 
         self.assertEqual(order("mymemory", "off"), ["mymemory"])
@@ -298,6 +300,97 @@ class TranslateHelpersTest(unittest.TestCase):
         self.assertEqual(order("auto", "on"), ["mymemory", "local"])
         self.assertEqual(order("local", "off"), ["local", "mymemory"])
         self.assertEqual(order("local", "auto"), ["local", "mymemory"])
+
+    def test_provider_order_with_opendev(self):
+        def order(pref: str, local: str, key: str) -> list[str]:
+            with mock.patch.object(config, "TRANSLATE_PROVIDER", pref), \
+                 mock.patch.object(config, "LOCAL_TRANSLATE", local), \
+                 mock.patch.object(config, "OPENDEV_API_KEY", key):
+                return translate.provider_order()
+
+        self.assertEqual(order("auto", "off", "k"), ["opendev", "mymemory"])
+        self.assertEqual(order("auto", "auto", "k"), ["opendev", "mymemory", "local"])
+        self.assertEqual(order("mymemory", "off", "k"), ["mymemory", "opendev"])
+        self.assertEqual(order("mymemory", "off", ""), ["mymemory"])
+        self.assertEqual(order("opendev", "off", "k"), ["opendev", "mymemory"])
+        self.assertEqual(order("opendev", "off", ""), ["mymemory"])
+        self.assertEqual(order("local", "off", "k"), ["local", "mymemory", "opendev"])
+
+    def test_opendev_status_hides_key(self):
+        with mock.patch.object(config, "OPENDEV_API_KEY", "secret-unit-key"), \
+             mock.patch.object(config, "OPENDEV_MODEL", "deepseek-v4-flash"):
+            st = translate.opendev_status()
+        self.assertTrue(st["enabled"])
+        self.assertEqual(st["model"], "deepseek-v4-flash")
+        self.assertNotIn("secret-unit-key", repr(st))
+        self.assertIn("api.openai-next.com", st["base_url"])
+
+    def test_clean_llm_text(self):
+        self.assertEqual(translate._clean_llm_text("  Hello  "), "Hello")
+        self.assertEqual(translate._clean_llm_text("```\n你好\n```"), "你好")
+        self.assertEqual(translate._clean_llm_text('"你好"'), "你好")
+        self.assertEqual(translate._clean_llm_text("“Hello world”"), "Hello world")
+        self.assertEqual(translate._clean_llm_text('"a" 和 "b"'), '"a" 和 "b"')
+
+    def test_opendev_single_translate_and_cache(self):
+        with mock.patch.object(config, "TRANSLATE_PROVIDER", "auto"), \
+             mock.patch.object(config, "OPENDEV_API_KEY", "unit-key"), \
+             mock.patch.object(translate, "_opendev_chat", return_value="Good morning, everyone.") as chat:
+            r1 = translate.translate_text("早晨-unit-od-1", "yue", "en")
+            r2 = translate.translate_text("早晨-unit-od-1", "yue", "en")
+        self.assertEqual(r1["provider"], "opendev")
+        self.assertEqual(r1["text"], "Good morning, everyone.")
+        self.assertIsInstance(r1["ms"], int)
+        self.assertEqual(r2["provider"], "cache")
+        self.assertEqual(r2["ms"], 0)
+        self.assertEqual(chat.call_count, 1)
+
+    def test_opendev_falls_back_to_mymemory(self):
+        with mock.patch.object(config, "TRANSLATE_PROVIDER", "auto"), \
+             mock.patch.object(config, "OPENDEV_API_KEY", "unit-key"), \
+             mock.patch.object(translate, "_opendev_chat", side_effect=translate.TranslateError("OpenDev 网络错误：x")), \
+             mock.patch.object(translate, "_translate_mymemory", return_value="你好（回退）"):
+            r = translate.translate_text("hello-od-fallback-1", "en", "zh")
+        self.assertEqual(r["provider"], "mymemory")
+        self.assertEqual(r["text"], "你好（回退）")
+
+    def test_opendev_batch_translate_many(self):
+        raw = '{"translations": ["Pineapple Bun $12", "Iced Lemon Tea $18"]}'
+        with mock.patch.object(config, "TRANSLATE_PROVIDER", "auto"), \
+             mock.patch.object(config, "OPENDEV_API_KEY", "unit-key"), \
+             mock.patch.object(translate, "_opendev_chat", return_value=raw) as chat:
+            res = translate.translate_many(["菠萝油 $12", "冻柠茶 $18"], "zh", "en")
+        self.assertEqual([r["text"] for r in res], ["Pineapple Bun $12", "Iced Lemon Tea $18"])
+        self.assertEqual({r["provider"] for r in res}, {"opendev"})
+        self.assertEqual(chat.call_count, 1)
+
+    def test_opendev_batch_failure_falls_back_per_item(self):
+        with mock.patch.object(config, "TRANSLATE_PROVIDER", "auto"), \
+             mock.patch.object(config, "OPENDEV_API_KEY", "unit-key"), \
+             mock.patch.object(translate, "_opendev_chat", side_effect=translate.TranslateError("OpenDev 批量返回不是合法 JSON")) as chat, \
+             mock.patch.object(translate, "_translate_mymemory", side_effect=lambda t, s, g: f"回退:{t}"):
+            res = translate.translate_many(["甲-batch-fb-1", "乙-batch-fb-2"], "zh", "en")
+        self.assertEqual([r["text"] for r in res], ["回退:甲-batch-fb-1", "回退:乙-batch-fb-2"])
+        self.assertEqual({r["provider"] for r in res}, {"mymemory"})
+        # 1 次批量失败 + 2 次逐条 OpenDev 失败
+        self.assertEqual(chat.call_count, 3)
+
+    def test_parse_batch_translations(self):
+        self.assertEqual(translate._parse_batch_translations('{"translations": ["a", "b"]}', 2), ["a", "b"])
+        self.assertEqual(translate._parse_batch_translations('```json\n{"translations": ["a"]}\n```', 1), ["a"])
+        with self.assertRaises(translate.TranslateError):
+            translate._parse_batch_translations('{"translations": ["a"]}', 2)
+        with self.assertRaises(translate.TranslateError):
+            translate._parse_batch_translations("nope", 1)
+
+    def test_opendev_unavailable_skipped(self):
+        with mock.patch.object(config, "TRANSLATE_PROVIDER", "opendev"), \
+             mock.patch.object(config, "OPENDEV_API_KEY", ""), \
+             mock.patch.object(translate, "_translate_mymemory", return_value="回退译文"):
+            r = translate.translate_text("hello-no-key-1", "en", "zh")
+            order = translate.provider_order()
+        self.assertEqual(order, ["mymemory"])
+        self.assertEqual(r["provider"], "mymemory")
 
     def test_local_status_disabled_by_default(self):
         with mock.patch.object(config, "TRANSLATE_PROVIDER", "auto"), \

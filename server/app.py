@@ -256,18 +256,19 @@ def _join_tts_text(parts: list[str], lang: str) -> str:
 @app.get("/api/health")
 async def api_health():
     local = translate.local_status()
+    order = translate.provider_order()
     return {
         "status": "ok",
         "name": config.NAME,
         "version": config.VERSION,
         "asr": asr.status(),
         "translate": {
-            "provider": "local" if config.TRANSLATE_PROVIDER == "local" else "mymemory",
-            "fallback": ("local" if (config.LOCAL_TRANSLATE != "off"
-                                     or config.TRANSLATE_PROVIDER == "local") else None),
+            "provider": order[0] if order else "mymemory",
+            "fallback": order[1] if len(order) > 1 else None,
             "ready": True,
-            "provider_order": translate.provider_order(),
+            "provider_order": order,
             "mymemory_email": bool(config.MYMEMORY_EMAIL),
+            "opendev": translate.opendev_status(),
             "local": local,
         },
         "tts": {"provider": "edge-tts", "ready": True, "cache": tts.cache_stats()},
@@ -561,11 +562,9 @@ async def api_image_translate(
         target_list = ["en", "zh"]
 
     # 2) 逐行翻译：行本身已是目标语言（或无字母，如 $12）→ 原样返回
-    import concurrent.futures as _cf
-
     t_tr = time.perf_counter()
     line_translations: list[dict[str, dict]] = [dict() for _ in ocr_lines]
-    jobs: list[tuple[int, str, str, str]] = []  # (line_idx, target, text, line_lang)
+    jobs_by_tgt: dict[str, list[tuple[int, str, str]]] = {}  # target -> [(line_idx, text, line_lang)]
     for li, ln in enumerate(ocr_lines):
         ll = translate.detect_line_lang(ln["source"])
         for tgt in target_list:
@@ -573,24 +572,16 @@ async def api_image_translate(
             if ll == "neutral" or ll == tc:
                 line_translations[li][tgt] = {"text": ln["source"], "ms": 0, "provider": "passthrough"}
             else:
-                jobs.append((li, tgt, ln["source"], ll))
+                jobs_by_tgt.setdefault(tgt, []).append((li, ln["source"], ll))
 
-    def _job(job: tuple[int, str, str, str]) -> tuple[int, str, dict]:
-        li, tgt, src_text, ll = job
-        try:
-            return li, tgt, translate.translate_text(src_text, ll, tgt)
-        except translate.TranslateError as e:
-            log.warning("图片行翻译失败（第 %d 行 %s→%s）：%s", li + 1, ll, tgt, e.message)
-            return li, tgt, {"text": None, "error": e.message, "ms": 0}
-        except Exception as e:  # 兜底
-            log.exception("图片行翻译异常（第 %d 行）", li + 1)
-            return li, tgt, {"text": None, "error": f"{type(e).__name__}: {e}", "ms": 0}
-
-    if jobs:
-        workers = min(config.MYMEMORY_WORKERS, len(jobs))
-        with _cf.ThreadPoolExecutor(max_workers=max(1, workers), thread_name_prefix="img-mt") as ex:
-            for li, tgt, res in ex.map(_job, jobs):
-                line_translations[li][tgt] = res
+    # 按目标语言分组批量翻译（OpenDev 可用时一次请求翻全部行；否则内部并行逐条调用）
+    for tgt, jobs in jobs_by_tgt.items():
+        src_lang = translate.canonical_lang(jobs[0][2]) if jobs else "zh"
+        results = translate.translate_many([t for _, t, _ in jobs], src_lang, tgt)
+        for (li, _text, _ll), res in zip(jobs, results):
+            if not res.get("text"):
+                log.warning("图片行翻译失败（第 %d 行 %s→%s）：%s", li + 1, src_lang, tgt, res.get("error", "未知错误"))
+            line_translations[li][tgt] = res
     translate_ms = int(round((time.perf_counter() - t_tr) * 1000))
 
     # 保持 target_list 顺序
