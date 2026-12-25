@@ -25,6 +25,35 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
+def _load_dotenv(path: Path) -> None:
+    """读取项目根目录 .env（若存在）：KEY=VALUE 行；已存在的环境变量优先，不覆盖。
+
+    这样 README 里“可选环境变量可放 .env（已 gitignore）”才真正生效：
+    例如在 .env 中写 ECHOWAY_OPENDEV_API_KEY=sk-...，`python app.py` 启动时自动读取。
+    """
+    if not path.is_file():
+        return
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_dotenv(ROOT / ".env")
+
 # 配置（读取环境变量；端口等在此确定）
 from server import config  # noqa: E402
 
