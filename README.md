@@ -19,7 +19,7 @@
 | 🖼️ 界面截图 | 9 张 E2E 实拍 + 3 张降级探针截图 + 录屏关键帧 | [docs/screenshots/](docs/screenshots/) · [docs/screenshots/demo/](docs/screenshots/demo/) |
 | 📜 录制脚本 | 每场景画面/旁白/操作与录制方法 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
 | 🏷️ GitHub Release | `v1.0.0` 发布说明与附件 | `https://github.com/yeii-jia/YL/releases/tag/v1.0.0` |
-| 🌐 在线展示页（静态） | 两版视频可内嵌播放 + 实测摘要 + 如实说明（非在线 Demo） | `https://yeii-jia.github.io/YL/` |
+| 🌐 在线展示页（静态） | 两版视频可内嵌播放 + 实测摘要 + 如实说明（非在线 Demo）；若 Pages 访问不稳定，可在仓库根目录 `python -m http.server 8080 -d docs` 后打开 `http://127.0.0.1:8080/` 看同一页面 | `https://yeii-jia.github.io/YL/` |
 
 视频由 `tools/record_demo.py` 自动录制：Playwright 驱动真实 Chrome 打开真实服务，输入为**真实示例音频**（1 分钟版点示例按钮；完整版用 Chrome 假麦克风注入 `samples/wav/lecture_yue.wav` 模拟现场讲话），旁白为 edge-tts 神经语音，烧录中文字幕。所有识别、翻译、朗读、OCR 都是真实调用，无写死结果；视频中显示的耗时均来自当次请求。
 
@@ -94,9 +94,9 @@ python app.py
 python app.py
 
 # 终端 2：
-python -m unittest discover -s tests -p "test_*.py"   # 单元测试 36 项（无需服务，约 1s）
+python -m unittest discover -s tests -p "test_*.py"   # 单元测试 39 项（无需服务，约 1s）
 node tests/test_web_utils.mjs                          # 前端工具函数 8 项（Node 18+，无需服务与浏览器）
-python tools/link_audit.py                             # 文档站内链接审计（20 文件 87 链接，0 断链）
+python tools/link_audit.py                             # 文档站内链接审计（20 文件 91 链接，0 断链）
 python server/smoke_test.py        # 后端 48 项冒烟（约 90–120s）
 python tools/ui_e2e.py             # Playwright 真实浏览器端到端 25 项（约 3–5 分钟），产出 docs/E2E_REPORT.md + 截图
 python tools/a11y_audit.py         # 无障碍静态审计（桌面 3 视图 + 移动端 3 视图），产出 docs/A11Y_REPORT.md
@@ -196,7 +196,7 @@ YL/
 │  ├─ ARCHITECTURE.md · E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md
 │  ├─ demo/ (两版 mp4 + srt + 旁白 json + slides/)
 │  └─ screenshots/ (E2E 实拍 + demo 关键帧)
-├─ tests/                  # test_core.py（36 项单元测试）· test_web_utils.mjs（前端 8 项）
+├─ tests/                  # test_core.py（39 项单元测试）· test_web_utils.mjs（前端 8 项）
 ├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py · loading_ui_check.py · link_audit.py
 ├─ .github/workflows/ci.yml  # GitHub Actions：单测 + 前端自测 + 链接审计
 └─ README.md · LICENSE
@@ -206,11 +206,11 @@ YL/
 
 | 证据 | 结果 | 来源 |
 |---|---|---|
-| 后端冒烟 | **48/48 通过**（12-16 首次；12-20 接入官方 OpenDev 后复跑仍 48/48） | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2`、`§12` |
+| 后端冒烟 | **48/48 通过**（12-16 首次；12-20 接入官方 OpenDev 后复跑 48/48；12-25 冷缓存 44/48→46/48（失败项均为 edge-tts 上游瞬时抖动，重试 2→3 次后减少）、热缓存 48/48，见 `§12.7`） | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2`、`§12` |
 | 全新环境复现 | 空目录 + 全新 venv 按 README 安装启动：**48/48 通过**；同时发现并修复 PyAV 版本坑（`av 19` 不兼容 → 固定 `av<17`） | `docs/EVALUATION.md §9.2` |
-| 单元测试 / 静态审计 / CI | Python **36/36**（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方顺序、批量与回退/错误文案）· 前端 util **8/8** · 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
+| 单元测试 / 静态审计 / CI | Python **39/39**（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方顺序、批量与回退/错误文案/TTS 重试与退避）· 前端 util **8/8** · 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
 | 一键启动 | Windows `start.ps1` 实机验证：复用当前 Python（`-NoVenv`）与全新克隆自动建 `.venv` 两条路径；macOS/Linux 的 `start.sh` 仅代码审查、未实机运行 | `docs/EVALUATION.md §9.3` |
-| 浏览器端到端 E2E | **25/25 通过**（12-16 首次；12-20 官方 OpenDev 开启后复跑 25/25，主流程 7.1s/4.5s，MT/TTS 命中缓存） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
+| 浏览器端到端 E2E | **25/25 通过**（12-16 首次；12-20、12-25 官方 OpenDev 开启后复跑均 25/25，12-25 主流程 12.8s/10.7s、C1 13 行 17.8s、F4/F4b 无异常/无 5xx） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
 | 无障碍静态审计 | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动） | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
 | 降级探针 | **离线态 / 无麦克风权限 均给出可读提示与替代路径**（真实浏览器拦截模拟） | [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) · `docs/screenshots/10–12` |
 | 赛事官方模型接入 | 官方 OpenDev 额度（`deepseek-v4-flash`）用于翻译主链路：单句 2.5–4.0s、整图批量 3.3–3.8s、质量示例、回退与无 Key 行为、为何不用官方 ASR/TTS | `docs/EVALUATION.md §12` |
@@ -273,7 +273,8 @@ YL/
 - **端口被占用**：`PORT=8010 python app.py`；或结束占用 8000 的旧进程。
 - **麦克风无权限**：地址栏允许麦克风；或改用「示例」/「上传音频」。
 - **翻译报错/超限**：若配置了 `ECHOWAY_OPENDEV_API_KEY`，检查 Key 是否过期/额度用尽（`credits.next-router.org`）与网络能否访问 `api.openai-next.com`；OpenDev 失败会自动回退 MyMemory，均失败时稍后重试（命中缓存），或 `ECHOWAY_LOCAL_MT=1` 启用本地回退（仅 zh→en，需安装 `requirements-local-mt.txt`）。
-- **TTS 无声音**：检查系统音量与浏览器自动播放策略（首次交互后才允许播放）；可切换音色或点字幕重播。
+- **TTS 无声音 / 偶发 502「语音合成失败」**：检查系统音量与浏览器自动播放策略（首次交互后才允许播放）；edge-tts 端点（`speech.platform.bing.com`）在部分网络下会瞬时不可达，默认重试 2 次（共最多 3 次尝试，指数退避 0.6/1.2s；`ECHOWAY_TTS_RETRIES` / `ECHOWAY_TTS_TIMEOUT_SEC` 可调），仍失败时字幕照常显示（TTS 不阻塞字幕），稍后重试即可；也可切换音色或点字幕重播。
+- **在线展示页（GitHub Pages）打不开 / 图片视频加载不全**：国内网络访问 `yeii-jia.github.io` 不稳定（实测主页面 200，但图片/视频偶发连接重置）。可在本地预览同一展示页：仓库根目录执行 `python -m http.server 8080 -d docs` 后打开 `http://127.0.0.1:8080/`；或直接按「快速开始」运行本应用（`http://127.0.0.1:8000`）查看真实功能。
 - **国内网络**：Hugging Face 自动走 `hf-mirror.com`；`edge-tts`、`api.openai-next.com`（OpenDev）与 MyMemory 需要可访问对应服务（OpenDev 不可达时自动回退 MyMemory）。
 - **录屏失败**：`pip install playwright` 后执行 `python -m playwright install chromium ffmpeg`；确保 8000 服务已就绪且没有其它重负载任务（并发会拉长 ASR，视频里如实体现）。
 

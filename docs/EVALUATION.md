@@ -322,7 +322,7 @@ translate_text -> translate_failed 503 | 翻译失败（zh→en）：mymemory: M
 
 ```powershell
 # 一键启动（Windows）：.\start.ps1（或双击 start.bat；macOS/Linux: bash start.sh）
-python -m unittest discover -s tests -p "test_*.py"   # 单元测试 36 项（无需服务）
+python -m unittest discover -s tests -p "test_*.py"   # 单元测试 39 项（无需服务）
 node tests/test_web_utils.mjs                          # 前端自测 8 项（无需服务）
 python tools/link_audit.py                             # 文档站内链接审计
 python -m pip install -r requirements.txt
@@ -415,7 +415,7 @@ CP1 通过后，平台为每位队员开通赛事官方 **OpenDev 通行证**（
 |---|---|
 | 冒烟（12-20 10:07） | **48/48 通过**（asr 6/6 平均 4461ms；utterance 4/4 平均 4900ms；image 4/4 平均 1023ms；translate 8/8 平均 9ms、tts 5/5 平均 7ms（命中缓存）；errors 15/15 平均 7ms；`health.translate`: provider=opendev、local=False）。修复测试两处环境敏感断言：菜单 TTS 文案 `pineapple bun` 不区分大小写（OpenDev 输出 "Pineapple bun with butter"）；整图翻译缓存命中时 `translate_ms=0` 合法。 |
 | E2E（12-20 10:08） | **25/25 通过**（`docs/E2E_REPORT.md`）：B1 7.1s（ASR 6.8s、MT/TTS 缓存）、B2 4.5s（ASR 4.5s、缓存）、C1 13 行 4.9s、C2 6 行且旧结果清空；截图 01–09 已更新。 |
-| 单元测试 | **36/36**（新增 8 项：带 OpenDev 的 provider 顺序、无 Key 跳过、`_clean_llm_text`、单句+缓存、opendev 失败回退 mymemory、批量、批量失败回退逐条、批量解析）；`node tests/test_web_utils.mjs` 8/8；`link_audit` 20 文件 87 链接 0 断链。 |
+| 单元测试 | **36/36**（12-20 当时；新增 8 项：带 OpenDev 的 provider 顺序、无 Key 跳过、`_clean_llm_text`、单句+缓存、opendev 失败回退 mymemory、批量、批量失败回退逐条、批量解析；12-25 新增 TTS 重试/退避 3 项后为 **39/39**，见 §12.7）；`node tests/test_web_utils.mjs` 8/8；`link_audit` 0 断链（12-20 为 20 文件 87 链接，12-25 为 20 文件 91 链接）。 |
 | 无 Key 启动（8015） | `health.translate`: provider=`mymemory`、order=`["mymemory"]`、opendev.enabled=false、local=false；`/api/translate` 由 mymemory 返回——无 Key 时行为与 12-16 一致。 |
 | MyMemory 对比（同时刻直连 3 句） | 混说 1895ms → "Today, we're going to talk about Large Language Model applications and how to do Real-Time Translation."；菠萝油 1671ms → "Pineapple Bun with Butter $12"；告示 1589ms → "黑客马拉松工作坊 — 301室，下午2点。请携带您的笔记本电脑。"。三句简单样本两者均可接受；OpenDev 胜在整图批量一致性/术语统一与更稳（无 5.7s 首轮长尾），MyMemory 胜在单句更快且免 Key。 |
 
@@ -431,3 +431,30 @@ CP1 通过后，平台为每位队员开通赛事官方 **OpenDev 通行证**（
 - 若 OpenDev 限流/超时/额度用尽：自动回退 MyMemory（`provider` 如实标注），不影响可用性；回退路径由单测与无 Key 启动验证。
 - 图片批量请求把整图 6–13 行文本放一个请求，已验证；行数特别多/超长图片的 token 上限未压测。
 - 官方翻译为在线调用：待翻译文本现在默认发往 `api.openai-next.com`（OpenDev），未配置 Key 时发往 MyMemory；界面与 README 隐私表已同步更新。
+
+### 12.7 12-25 复验（用户提供 OpenDev Key；TTS 抖动与重试加固）
+
+**背景 1：在线展示页打不开（网络原因，非部署问题）。** 12-25 用户在本机 Chrome 打开 `https://yeii-jia.github.io/YL/` 报 `ERR_CONNECTION_RESET`（「连接已重置」、「无法访问此网站」）。核查：GitHub API 显示仓库 public、`has_pages=true`、最近一次 Pages 部署为 2026-12-24 02:40:58Z；`curl --http1.1` 主页面偶发 200，而图片/视频资源间歇被重置（`Recv failure: Connection was reset`）；本机未启用系统代理（WinINET/WinHTTP 直连）。→ 属于本机网络到 GitHub Pages 的不稳定，仓库与部署正常。**本地替代入口**（均已实测）：本应用 `http://127.0.0.1:8000`（`python app.py`）；同一展示页 `http://127.0.0.1:8080/`（`python -m http.server 8080 --bind 127.0.0.1 -d docs`，3 张截图 1440px、2 段视频 61.11s / 173.125s 完整加载）。README 排障已记录这两种本地预览方式。
+
+**背景 2：用户提供 OpenDev Key。** Key 只写入本机 `.env`（已 gitignore，不入库；`git grep` 无命中）；`app.py` 新增启动时自动读取项目根目录 `.env`（commit `218e2e3`）。本机 8000 端口、OpenDev 开启、模型 `deepseek-v4-flash` 下复验：
+
+| 请求 | 结果 |
+|---|---|
+| `POST /api/translate` 中文→英 | 200，2.7s，`provider=opendev` |
+| `POST /api/utterance` `lecture_yue.mp3` 粤→英 | 200，13.8s（ASR 6.5s、翻译 opendev 3.4s、TTS en-US-AriaNeural 3.9s） |
+| `POST /api/image/translate` `menu_zh.png` 13 行（my_lang=en） | 200，9.8s（OCR 3.7s、翻译 4.3s：12 opendev + 1 passthrough、TTS 1.4s） |
+| `GET /api/health` | `translate.provider=opendev`、`order=["opendev","mymemory"]`、ASR/TTS/OCR 就绪；不回显 Key |
+
+**E2E（12-25 14:28）**：**25/25 通过**（`docs/E2E_REPORT.md`、截图 01–09 更新）：B1 粤语示例端到端 12.8s（ASR 12.6s、MT/TTS 命中缓存）、B2 英文示例 10.7s、C1 菜单 13 行 17.8s（OCR 真实）、C2 告示 6 行且旧结果清空、F4/F4b 无异常/无 5xx。页面隐私文案同步补上 OpenDev 大模型（`web/index.html` 实时/拍照隐私提示、关于页流程图与 MT 说明、延迟表与隐私清单），与 README 隐私表一致。
+
+**TTS 抖动与重试加固（12-25）。** 12-25 14:05–14:20 期间 edge-tts 上游 `speech.platform.bing.com:443` 在本机网络下间歇不可达（`ClientConnectorError` / `ClientConnectionResetError` / `TTSError: 语音合成超时（>20s）`），同一窗口内其它 TTS 调用正常（1.2–2.4s），属上游网络瞬时抖动，非功能回归：
+
+| 时间 | 配置 | 结果 | 失败项 |
+|---|---|---|---|
+| 12-25 14:04（冷缓存） | `TTS_RETRIES=2`（共 2 次尝试） | **44/48** | 4 项均为 edge-tts 网络失败；ASR 6/6、翻译 8/8、错误契约 15/15 全过 |
+| 12-25 14:17（冷缓存） | `TTS_RETRIES=3`（共 3 次尝试） | **46/48** | 2 项均为 edge-tts（`zh-CN-XiaoxiaoNeural`、`zh-HK-WanLungNeural` 各连续 3 次瞬时失败；同窗口 TTS 5/5 成功） |
+| 12-25 14:33（热缓存） | `TTS_RETRIES=3` | **48/48** | —（翻译/TTS 命中缓存；ASR 真实 6.9–8.8s；`health.asr: small load_ms=4587`、`translate provider=opendev`） |
+
+- 评估过的 TTS 替代方案（均放弃）：① OpenDev `/v1/audio/speech`：`qwen3-tts-flash`（Cherry/Ethan/Serena × zh/yue/en）当时全部 400 `upstream_error`；② 有道 `dict.youdao.com/dictvoice`：连接被重置/500；③ Google Translate TTS：200 但单句 23s，太慢。→ 主链路维持 edge-tts。
+- 改动：`ECHOWAY_TTS_RETRIES` 默认 2→3（失败重试 2 次），退避改为指数 0.6s / 1.2s（`_backoff_seconds`，上限 3s），单次超时仍 20s；新增 TTS 重试单测 3 项（退避序列、两次失败后成功、全部失败抛 `TTSError`）→ 单测 **39/39**（`tests/test_core.py`）。降级行为不变：TTS 失败时 `/api/utterance`、`/api/image/translate` 仍 200，字幕/译文照常返回（`tts:null` 或按行标注）。
+- 启智（OpenI）200 算力积分：需队员账号登录且本机 CPU 已能完整运行（模型预热约 5–7s、单句 10–15s），本次未使用；如需公网 Demo 可后续用该算力部署。

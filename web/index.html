@@ -201,7 +201,7 @@
               </div>
             </section>
 
-            <p class="privacy-note"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span>语音在本机识别，音频不离开设备；翻译/朗读文本会发送到在线服务（MyMemory / edge-tts）；会话仅保存在本机浏览器。</span></p>
+            <p class="privacy-note"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span>语音在本机识别，音频不离开设备；翻译/朗读文本会发送到在线服务（OpenDev 大模型 / MyMemory / edge-tts）；会话仅保存在本机浏览器。</span></p>
           </div>
         </aside>
 
@@ -335,7 +335,7 @@
               </div>
             </div>
 
-            <p class="photo-hint"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span>图片只在本机做 OCR；识别出的文字会按行发送到在线翻译与朗读服务（MyMemory / edge-tts）；原图不会上传云端。</span></p>
+            <p class="photo-hint"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><span>图片只在本机做 OCR；识别出的文字会按行发送到在线翻译与朗读服务（OpenDev 大模型 / MyMemory / edge-tts）；原图不会上传云端。</span></p>
           </section>
 
           <section class="photo-right glass" aria-label="识别与译文">
@@ -441,7 +441,7 @@
                   <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
                   <div class="flow-node core"><span class="fn-step">本机感知</span><strong>Whisper ASR</strong><strong>PP-OCR</strong><small>音频与图片不离开设备</small></div>
                   <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
-<div class="flow-node core"><span class="fn-step">在线翻译</span><strong>MyMemory</strong><strong>本地 NMT（可选）</strong><small>默认关闭 · 同语系直通</small></div>
+<div class="flow-node core"><span class="fn-step">在线翻译</span><strong>OpenDev 大模型</strong><strong>MyMemory 回退</strong><small>本地 NMT 可选 · 同语系直通</small></div>
                   <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
                   <div class="flow-node core"><span class="fn-step">神经语音</span><strong>edge-tts</strong><strong>7 个音色</strong><small>粤 / 普 / 英 · 语速可调</small></div>
                   <svg class="flow-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg>
@@ -463,7 +463,7 @@
                 <div class="ac-head"><span class="c-idx">03</span><h2>真实模型与数据</h2><span class="ac-en">STACK</span></div>
                 <dl class="stack-list">
                   <div><dt><span class="stack-key">ASR</span>语音识别</dt><dd>faster-whisper <code>small</code> · 本机 CPU int8；粤 / 普 / 英自动检测，也支持指定语言。</dd></div>
-<div><dt><span class="stack-key">MT</span>机器翻译</dt><dd>MyMemory 在线翻译（中↔英）；失败时返回可读错误并保留原文，本地 NMT 为实验性回退、默认关闭；同语系直通不绕路。</dd></div>
+<div><dt><span class="stack-key">MT</span>机器翻译</dt><dd>OpenDev 大模型（<code>deepseek-v4-flash</code>）在线翻译为主，未配置或失败时回退 MyMemory（中↔英）；整图一次批量；全部失败时返回可读错误并保留原文；本地 NMT 为实验性回退、默认关闭；同语系直通不绕路。</dd></div>
                   <div><dt><span class="stack-key">TTS</span>语音合成</dt><dd>edge-tts 神经语音：粤语 2 音色、普通话 2 音色、English 3 音色，语速 −20%～+20%。</dd></div>
                   <div><dt><span class="stack-key">OCR</span>文字识别</dt><dd>RapidOCR（PP-OCR 检测 + 识别），本机 CPU 逐行输出文字与坐标框。</dd></div>
                   <div><dt><span class="stack-key">DATA</span>示例素材</dt><dd>4 段真实 edge-tts 合成的课堂音频（粤 / 普 / 英 / 中英混说）+ 2 张 PIL 绘制的高清菜单与告示，全部随仓库提供。</dd></div>
@@ -475,7 +475,7 @@
                 <div class="ac-head"><span class="c-idx">04</span><h2>隐私与本地处理</h2><span class="ac-en">PRIVACY</span></div>
                 <ul class="privacy-list">
                   <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg></span><div><strong>语音在本机识别</strong><p>麦克风音频只送进本机 Whisper，不离开这台电脑，也不落盘保存。</p></div></li>
-                  <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg></span><div><strong>图片在本机 OCR</strong><p>图片只在本机做 OCR；识别出的文字会按行发送到在线翻译与朗读服务（MyMemory / edge-tts）；原图不会上传云端。</p></div></li>
+                  <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg></span><div><strong>图片在本机 OCR</strong><p>图片只在本机做 OCR；识别出的文字会发送到在线翻译与朗读服务（OpenDev 大模型 / MyMemory / edge-tts）；原图不会上传云端。</p></div></li>
                   <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg></span><div><strong>会话只留在这台浏览器</strong><p>字幕、设置存在 localStorage（最多 50 句），清空即删；无账号、无统计 SDK。</p></div></li>
                   <li><span class="p-ico"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span><div><strong>降级不阻塞</strong><p>朗读失败只丢语音、翻译失败仍保留原文，字幕永远不会因为一个环节失败而消失。</p></div></li>
                 </ul>
@@ -500,7 +500,7 @@
                 <div class="ac-head"><span class="c-idx">06</span><h2>延迟与设计取舍</h2><span class="ac-en">TRADEOFFS</span></div>
                 <div class="lat-grid">
                   <div><span class="lat-k">ASR</span><span class="lat-v">≈5–9s</span><small>本机 Whisper small（10–12s 音频）</small></div>
-                  <div><span class="lat-k">MT</span><span class="lat-v">≈0.7–5.7s</span><small>MyMemory（常态约 1s）</small></div>
+                  <div><span class="lat-k">MT</span><span class="lat-v">≈2.5–4.0s</span><small>OpenDev（失败回退 MyMemory ≈1s）</small></div>
                   <div><span class="lat-k">TTS</span><span class="lat-v">≈1.2–4s</span><small>edge-tts（长尾可达 6s）</small></div>
                   <div><span class="lat-k">E2E</span><span class="lat-v">10–19s</span><small>单句实测（目标 ≤3.5s，未达）</small></div>
                 </div>

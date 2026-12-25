@@ -25,7 +25,7 @@
 
 **方案：** EchoWay 把语音字幕与拍照阅读放进同一条辅助沟通流程：本机 faster-whisper small（int8 CPU、VAD）识别语音，赛事官方 OpenDev `deepseek-v4-flash` 翻译（未配置 Key 或失败时回退 MyMemory），edge-tts 提供粤语、普通话和英语朗读；RapidOCR 在本机识别菜单与告示。FastAPI + 原生 JavaScript 页面提供双语字幕、课堂大屏、逐行图片译文、笔记导出，以及字号、高对比、键盘操作和 `aria-live` 读屏支持。
 
-**验证与边界：** 后端 HTTP 冒烟 48/48、Playwright E2E 25/25、单测 36/36；无障碍审计、离线/权限降级探针、两版真实流程录屏、GitHub Release 与 Pages 展示页均已完成。完整录屏（2 分 53 秒）：https://yeii-jia.github.io/YL/demo/echoway-walkthrough.mp4；在线展示页：https://yeii-jia.github.io/YL/。冷启动单句端到端约 10–15 秒：Whisper ASR 通常约 4.5–8.8 秒（并发时实测 11.4 秒），OpenDev 翻译约 2.5–4.0 秒，edge-tts 通常约 1.2–2.7 秒；自动聆听还包含约 1.2–1.5 秒断句窗口。ASR 是主要耗时项，其后是在线翻译和 TTS 网络尾延迟。我们选用 small 而非更快但粤语/混说质量明显较差的 base；已采用缓存、整图批量翻译和字幕先显示后播放来缓解，仍未达到最初 ≤3.5 秒目标。翻译和 TTS 需要网络。实现细节和测试证据见 [`EVALUATION.md`](EVALUATION.md)、[`E2E_REPORT.md`](E2E_REPORT.md) 与 [`TEAM.md`](TEAM.md)。工程由 Agent Teams 分模块完成并由队长集成；真人队员的已记录职责和未核实边界见 `TEAM.md`，不把代理代码提交归为真人个人提交。
+**验证与边界：** 后端 HTTP 冒烟 48/48、Playwright E2E 25/25、单测 39/39；无障碍审计、离线/权限降级探针、两版真实流程录屏、GitHub Release 与 Pages 展示页均已完成。完整录屏（2 分 53 秒）：https://yeii-jia.github.io/YL/demo/echoway-walkthrough.mp4；在线展示页：https://yeii-jia.github.io/YL/（若 Pages 访问不稳定，可 `python -m http.server 8080 -d docs` 本地预览，或直接运行本应用）。冷启动单句端到端约 10–15 秒：Whisper ASR 通常约 4.5–8.8 秒（并发时实测 11.4 秒），OpenDev 翻译约 2.5–4.0 秒，edge-tts 通常约 1.2–2.7 秒；自动聆听还包含约 1.2–1.5 秒断句窗口。ASR 是主要耗时项，其后是在线翻译和 TTS 网络尾延迟。我们选用 small 而非更快但粤语/混说质量明显较差的 base；已采用缓存、整图批量翻译和字幕先显示后播放来缓解，仍未达到最初 ≤3.5 秒目标。翻译和 TTS 需要网络。实现细节和测试证据见 [`EVALUATION.md`](EVALUATION.md)、[`E2E_REPORT.md`](E2E_REPORT.md) 与 [`TEAM.md`](TEAM.md)。工程由 Agent Teams 分模块完成并由队长集成；真人队员的已记录职责和未核实边界见 `TEAM.md`，不把代理代码提交归为真人个人提交。
 
 ### 作品材料
 | 材料 | 链接 |

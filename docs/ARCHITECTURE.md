@@ -130,8 +130,8 @@
 ## 7. 工程与验证
 
 - **契约**：`docs/API.md` 定义端点、字段、错误码与时限；`web/js/api.js` 只通过这些端点通信；`data-testid` 约定见 `web/index.html` 与 `tools/ui_e2e.py`。
-- **验证脚本**：`server/smoke_test.py`（48 项：health/static/ASR/翻译/TTS/端到端/图片/15 类错误）、`tools/ui_e2e.py`（25 项真实 Chrome E2E，假麦克风 + 真实模型）、`tools/a11y_audit.py`（6 视图）、`tools/state_probes.py`（F1/F3 真实拦截）、`tools/record_demo.py`（录屏 + 旁白 + 抽帧核验）、`tools/loading_ui_check.py`（5 项）、`tools/link_audit.py`（20 文件 87 链接 0 断链）。
-- **单元测试**：`tests/test_core.py` 36 项（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方/错误文案）；`tests/test_web_utils.mjs` 8 项（`rateText`、语言名、时间/转义等）。CI 在每次 push 跑单测 + compileall + 前端自测 + 链接审计。
+- **验证脚本**：`server/smoke_test.py`（48 项：health/static/ASR/翻译/TTS/端到端/图片/15 类错误）、`tools/ui_e2e.py`（25 项真实 Chrome E2E，假麦克风 + 真实模型）、`tools/a11y_audit.py`（6 视图）、`tools/state_probes.py`（F1/F3 真实拦截）、`tools/record_demo.py`（录屏 + 旁白 + 抽帧核验）、`tools/loading_ui_check.py`（5 项）、`tools/link_audit.py`（20 文件 91 链接 0 断链）。
+- **单元测试**：`tests/test_core.py` 39 项（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方/错误文案/TTS 重试与退避）；`tests/test_web_utils.mjs` 8 项（`rateText`、语言名、时间/转义等）。CI 在每次 push 跑单测 + compileall + 前端自测 + 链接审计。
 - **源码规模**：`server/` 约 2600 行 Python（另含 649 行冒烟脚本），`web/js/` 约 4000 行 JS 加 `index.html`/`styles.css`，`tools/` 约 2000 行；采样与评测脚本在 `_research/`（研究用，未入库）。
 
 ## 8. 扩展点（后续工作）

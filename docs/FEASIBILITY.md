@@ -254,7 +254,7 @@ $env:ECHOWAY_TRANSLATE_PROVIDER = "local"
 
 ## 5. 语音合成（edge-tts）
 
-- 引擎：`edge-tts 7.4.2`，`Communicate(text, voice, rate).stream()` 在内存收集 MP3 字节（不落盘）；超时 20s，失败重试 2 次（指数退避）。返回 `audio/mpeg`；服务把它存入内存音频缓存并返回 `/api/audio/{id}`，同时 `X-TTS-Ms / X-TTS-Voice / X-TTS-Cached` 响应头给前端计时。
+- 引擎：`edge-tts 7.4.2`，`Communicate(text, voice, rate).stream()` 在内存收集 MP3 字节（不落盘）；单次超时 20s，失败重试 2 次（指数退避 0.6/1.2s，共最多 3 次尝试；`ECHOWAY_TTS_RETRIES` 可调）。返回 `audio/mpeg`；服务把它存入内存音频缓存并返回 `/api/audio/{id}`，同时 `X-TTS-Ms / X-TTS-Voice / X-TTS-Cached` 响应头给前端计时。
 - 音色（7 个，`/api/health.voices` 为准；label 中文名与 `docs/API.md` 一致）：
 
 | 音色 id | 语言 | 角色 | 服务内实测耗时（`/api/tts`） | 字节数（MP3） |
@@ -335,7 +335,7 @@ $env:ECHOWAY_TRANSLATE_PROVIDER = "local"
 | ASR beam / VAD / t2s / yue token | `5` / `True` / `True` / `auto`（非 large → 映射 zh） | `ECHOWAY_ASR_BEAM_SIZE` / `_VAD` / `_T2S` / `_YUE_TOKEN` |
 | 翻译提供方顺序 | `["mymemory"]`（本地回退关） | `ECHOWAY_TRANSLATE_PROVIDER=auto|mymemory|local`、`ECHOWAY_LOCAL_MT=1` / `ECHOWAY_LOCAL_TRANSLATE=auto|on` |
 | MyMemory | 12s 超时、3 并发、匿名（可选 `MYMEMORY_EMAIL`） | `ECHOWAY_MYMEMORY_TIMEOUT_SEC` / `_WORKERS` / `MYMEMORY_EMAIL` |
-| TTS | edge-tts，20s 超时、2 重试；默认音色见 §5 | `ECHOWAY_TTS_TIMEOUT_SEC` / `_RETRIES` |
+| TTS | edge-tts，单次 20s 超时、3 次尝试（失败重试 2 次，指数退避）；默认音色见 §5 | `ECHOWAY_TTS_TIMEOUT_SEC` / `_RETRIES` |
 | OCR | RapidOCR onnxruntime；最长边 1920；行合并开 | `ECHOWAY_OCR_MAX_SIDE` / `ECHOWAY_OCR_MERGE_ROWS` |
 | 缓存 | 音频 20min/400 条；TTS 1h/300 条；翻译 24h/3000 条 | `ECHOWAY_AUDIO_TTL_SEC` / `_AUDIO_CACHE_MAX` / `_TTS_CACHE_*` / `_TRANSLATE_CACHE_*` |
 | HF 镜像 | 自动探测：huggingface.co 不通 → `HF_ENDPOINT=https://hf-mirror.com` | `HF_ENDPOINT` |

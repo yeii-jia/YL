@@ -6,6 +6,7 @@
 - server/audio_store.py：内存音频缓存（往返 / 容量淘汰 / TTL 过期 / 并发写读）
 - server/translate.py：语言归一、语言粗判、切块、缓存命中、离线失败的可读报错、
   批量翻译部分失败不拖垮整体、提供方顺序与本地回退状态
+- server/tts.py：重试次数与指数退避（mock 掉网络，验证前两次失败、第三次成功及全失败抛错）
 
 运行：python -m unittest discover -s tests -p "test_*.py" -v
 （GitHub Actions CI 与本地均可直接跑；不安装 heavy 依赖，只需 requests。）
@@ -17,6 +18,7 @@ import sys
 import threading
 import time
 import unittest
+import asyncio
 from pathlib import Path
 from unittest import mock
 
@@ -28,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from server import audio_store, config, translate  # noqa: E402
+from server import audio_store, config, translate, tts  # noqa: E402
 
 
 class ConfigTest(unittest.TestCase):
@@ -407,6 +409,58 @@ class TranslateHelpersTest(unittest.TestCase):
         self.assertEqual(set(st), {"items", "max_items"})
         self.assertGreaterEqual(st["items"], 0)
         self.assertGreater(st["max_items"], 0)
+
+
+class TTSRetryTest(unittest.TestCase):
+    """TTS 重试（默认 3 次尝试 = 失败后重试 2 次，指数退避）；mock 掉网络，纯逻辑。"""
+
+    def test_backoff_schedule(self):
+        self.assertEqual([tts._backoff_seconds(a) for a in (1, 2, 3, 4)], [0.6, 1.2, 2.4, 3.0])
+
+    def test_retry_twice_then_succeed(self):
+        calls = {"n": 0, "sleeps": []}
+
+        async def fake_synth(text, voice, rate):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise ConnectionError("flaky network")
+            return b"x" * 1024
+
+        async def fake_sleep(attempt):
+            calls["sleeps"].append(attempt)
+
+        with mock.patch.object(config, "TTS_RETRIES", 3), \
+             mock.patch.object(tts, "_synth_once", side_effect=fake_synth), \
+             mock.patch.object(tts, "_backoff_sleep", side_effect=fake_sleep), \
+             mock.patch.object(tts, "_cache_get", return_value=None), \
+             mock.patch.object(tts, "_cache_put", return_value=None):
+            out = asyncio.run(tts.synthesize("TTS 重试单测文本-成功", lang="zh"))
+        self.assertEqual(calls["n"], 3)
+        self.assertEqual(calls["sleeps"], [1, 2], "前两次失败后各退避一次，第三次成功不再退避")
+        self.assertEqual(out["voice"], config.DEFAULT_VOICE["zh"])
+        self.assertFalse(out["cached"])
+        self.assertEqual(len(out["data"]), 1024)
+
+    def test_all_attempts_fail_raises_tts_error(self):
+        calls = {"n": 0}
+
+        async def fake_synth(text, voice, rate):
+            calls["n"] += 1
+            raise ConnectionError("flaky network")
+
+        async def fake_sleep(_attempt):
+            return None
+
+        with mock.patch.object(config, "TTS_RETRIES", 3), \
+             mock.patch.object(tts, "_synth_once", side_effect=fake_synth), \
+             mock.patch.object(tts, "_backoff_sleep", side_effect=fake_sleep), \
+             mock.patch.object(tts, "_cache_get", return_value=None):
+            with self.assertRaises(tts.TTSError) as cm:
+                asyncio.run(tts.synthesize("TTS 重试单测文本-全失败", lang="zh"))
+        self.assertEqual(calls["n"], 3)
+        self.assertEqual(cm.exception.status, 502)
+        self.assertEqual(cm.exception.code, "tts_failed")
+        self.assertIn("语音合成失败（edge-tts）", cm.exception.message)
 
 
 if __name__ == "__main__":

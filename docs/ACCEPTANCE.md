@@ -78,9 +78,9 @@
 - [x] **G4** 仓库有真实提交历史，README/演示/代码一致；无密钥、无大模型权重入库。  
   *证据*：`git log`（12-16 的 13 次、12-17 的 8 次、12-20 的官方 OpenDev 模型接入提交——工程化、证据补充、官方模型接入；12-18 当晚未提交，近 7 天在 12-16/12-17/12-20 覆盖 3 天；平台 12-20 刷新显示 27 次、跨 3 天）；`.gitignore` 排除 `_research/`、`.cache/`；仓库不含权重/密钥（模型在 `~/.cache/huggingface` 首次下载）。
 - [x] **G5**（12-17 工程化）一键启动、单元测试、前端自测、文档链接审计、GitHub Actions CI。  
-  *证据*：`start.ps1` 实机验证 + 全新克隆自动建 venv（`EVALUATION.md §9.3`）；`tests/test_core.py` 36/36、`tests/test_web_utils.mjs` 8/8、`tools/link_audit.py` 0 断链（20 文件 87 链接）；`.github/workflows/ci.yml` 每次 push 自动运行（结果见 Actions 页）。
+  *证据*：`start.ps1` 实机验证 + 全新克隆自动建 venv（`EVALUATION.md §9.3`）；`tests/test_core.py` 39/39、`tests/test_web_utils.mjs` 8/8、`tools/link_audit.py` 0 断链（20 文件 91 链接）；`.github/workflows/ci.yml` 每次 push 自动运行（结果见 Actions 页）。
 - [x] **G6**（12-20 官方模型接入）赛事官方 OpenDev 额度用于翻译主链，无 Key 自动回退 MyMemory；Key 仅在本机 env/.env，不入库、不进前端。  
-  *证据*：`EVALUATION.md §12`（选型、实测、复验、合规）；`.env.example`；单测 36/36 含 OpenDev 提供方用例；冒烟 48/48、E2E 25/25 复跑。
+  *证据*：`EVALUATION.md §12`（选型、实测、复验、合规）；`.env.example`；单测 39/39 含 OpenDev 提供方与 TTS 重试用例；冒烟 48/48、E2E 25/25 复跑。
 
 ## 未完成 / 待办（如实列出）
 

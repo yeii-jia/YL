@@ -131,7 +131,9 @@ OPENDEV_TIMEOUT_SEC = _env_int("ECHOWAY_OPENDEV_TIMEOUT_SEC", 25)
 # TTS（edge-tts）
 # ---------------------------------------------------------------------------
 TTS_TIMEOUT_SEC = _env_int("ECHOWAY_TTS_TIMEOUT_SEC", 20)
-TTS_RETRIES = _env_int("ECHOWAY_TTS_RETRIES", 2)
+# 尝试次数（含首次）；默认 3 次 = 失败后重试 2 次（2026-12-25 实测 edge-tts 端点会瞬时
+# 抖动，2 次尝试在约 30s 的抖动窗口内全部失败；3 次 + 指数退避显著提高成功率）。
+TTS_RETRIES = _env_int("ECHOWAY_TTS_RETRIES", 3)
 
 # ---------------------------------------------------------------------------
 # OCR（RapidOCR）

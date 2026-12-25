@@ -3,7 +3,7 @@
 
 - 真实调用 edge-tts 的微软 Edge Neural TTS 端点，流式收集 mp3 字节（全程内存，不落盘）；
 - 进程内 LRU 缓存：key = sha256(voice|rate|text)，相同请求 0ms 返回；
-- 失败自动重试 1 次；最终失败抛 TTSError，由路由层转成可读 JSON 错误（不阻塞字幕）。
+- 失败自动重试 2 次（指数退避，默认共 3 次尝试）；最终失败抛 TTSError，由路由层转成可读 JSON 错误（不阻塞字幕）。
 """
 from __future__ import annotations
 
@@ -86,6 +86,16 @@ def _cache_put(key: str, data: bytes) -> None:
             _cache.popitem(last=False)
 
 
+def _backoff_seconds(attempt: int) -> float:
+    """第 attempt 次失败后的退避秒数：0.6 → 1.2 → 2.4（封顶 3s）。"""
+    return min(3.0, 0.6 * (2 ** (attempt - 1)))
+
+
+async def _backoff_sleep(attempt: int) -> None:
+    """重试前的指数退避等待。"""
+    await asyncio.sleep(_backoff_seconds(attempt))
+
+
 # 并发上限：同一事件循环内最多 4 路 edge-tts 同时合成（避免被对端限流）
 _semaphores: dict[int, asyncio.Semaphore] = {}
 
@@ -156,7 +166,7 @@ async def synthesize(text: str, lang: str | None = None, voice: str | None = Non
             if attempt < attempts:
                 log.warning("TTS 第 %d/%d 次失败：%s: %s，准备重试", attempt, attempts,
                             type(last_err).__name__, last_err)
-                await asyncio.sleep(0.5 * attempt)
+                await _backoff_sleep(attempt)
 
     detail = f"{type(last_err).__name__}: {last_err}" if last_err else "未知错误"
     log.error("TTS 失败 voice=%s chars=%d：%s", voice, len(text), detail)
