@@ -92,7 +92,11 @@ export function loadSession() {
     if (!raw) return;
     const data = JSON.parse(raw);
     const list = Array.isArray(data?.captions) ? data.captions.filter(isValidCaption) : [];
-    state.captions = list.slice(-MAX_CAPTIONS);
+    // 12-27：朗读改为后置合成。刷新页面时仍在「合成中」的字幕无法续播（音频未完成），
+    // 恢复为「无朗读音频」而不是永久显示「TTS 合成中」；已完成的 tts 元数据保留。
+    state.captions = list.slice(-MAX_CAPTIONS).map((cap) => (
+      cap.ttsPending ? { ...cap, ttsPending: false } : cap
+    ));
   } catch {
     state.captions = [];
   }

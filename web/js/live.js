@@ -2,6 +2,7 @@
 import {
   $, $$, normalizeLang, langMeta, langName, fmtClock, fmtDateTime, fmtSec,
   escapeHtml, uid, rateParam, rateText, announce, downloadFile, copyText, clamp, trapFocus,
+  pickText, readPlan,
 } from './util.js';
 import {
   state, saveSettings, saveSession, clearSessionStorage, BS_FONT_STEPS, MY_LANGS, applyAppearance,
@@ -41,6 +42,8 @@ let currentJob = null;
 let pumping = false;
 let pendingError = null;
 let sessionEpoch = 0;
+let ttsChain = Promise.resolve(); // 12-27 朗读后置：按字幕顺序串行合成 /api/tts
+const manualPlay = new Set();      // 用户手动点过「朗读」的字幕：后置合成完成时不再自动播放覆盖
 let lastFocusBs = null;
 let bsTimer = 0;
 let bsRenderedId = null;
@@ -87,24 +90,6 @@ function normalizeTranslations(raw) {
     } else out[k] = { text: null, error: 'empty' };
   }
   return out;
-}
-
-/* ---------------- 朗读文本选择（与后端 A/B 语义一致） ---------------- */
-function pickText(entry) {
-  return entry && typeof entry.text === 'string' && entry.text.trim() ? entry.text : '';
-}
-function readPlan(cap, myLang) {
-  const lang = normalizeLang(cap.lang) || 'zh';
-  const tr = cap.translations || {};
-  if (myLang === 'en') {
-    if (lang === 'en') return { text: cap.text, target: 'en', source: true };
-    const en = pickText(tr.en);
-    return en ? { text: en, target: 'en' } : null;
-  }
-  // 粤 / 普：源为中文家族 → 读原文；源为英文 → 读中文译文
-  if (lang === 'zh' || lang === 'yue') return { text: cap.text, target: lang, source: true };
-  const zh = pickText(tr.zh);
-  return zh ? { text: zh, target: 'zh' } : null;
 }
 
 /* ---------------- 字幕卡渲染 ---------------- */
@@ -160,20 +145,34 @@ function detailHtml(cap) {
   ].join('');
   return `<div class="cap-detail" id="detail-${cap.id}">${rows}<div class="d-actions">${actions}</div></div>`;
 }
+function ttsStateOf(cap) {
+  if (!cap) return 'none';
+  if (cap.ttsPending) return 'pending';
+  if (cap.tts) return 'done';
+  if (cap.ttsError) return 'error';
+  return 'none';
+}
 function footHtml(cap) {
   const t = cap.timing || {};
   const mtTxt = t.mtCache ? '缓存' : fmtSec(t.mt);
-  const ttsTxt = t.ttsCache ? '缓存' : fmtSec(t.tts);
+  // 12-27 字幕先行：字幕上屏 = ASR + 翻译；TTS 后置，完成后再补 TTS 与端到端
   const parts = [
     `<span>ASR ${fmtSec(t.asr)}</span>`,
     `<span title="${t.mtCache ? '翻译命中缓存，无需重新翻译' : '机器翻译耗时'}">MT ${mtTxt}</span>`,
-    `<span title="${t.ttsCache ? '语音合成命中缓存' : '语音合成耗时'}">TTS ${ttsTxt}</span>`,
-    `<span class="cap-total">端到端 ${fmtSec(t.total)}</span>`,
+    `<span title="字幕上屏耗时（识别 + 翻译，不含朗读；朗读后置合成）">字幕 ${fmtSec(t.caption)}</span>`,
   ];
   let extra = '';
-  if (cap.ttsError || (!cap.tts && state.speak)) {
+  if (cap.ttsPending) {
+    extra += `<span class="cap-state" data-tts="pending" title="字幕已上屏，语音正在后台合成；完成后自动朗读"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>TTS 合成中</span>`;
+  } else if (cap.tts) {
+    const ttsTxt = t.ttsCache ? '缓存' : fmtSec(t.tts);
+    parts.push(`<span title="${t.ttsCache ? '语音合成命中缓存' : '语音合成耗时（后置，不阻塞字幕）'}">TTS ${ttsTxt}</span>`);
+    parts.push(`<span class="cap-total">端到端 ${fmtSec(t.total)}</span>`);
+  } else if (cap.ttsError) {
     const why = cap.ttsError ? `（${cap.ttsError}）` : '';
-    extra += `<span class="cap-state warn" title="TTS 合成失败${escapeHtml(why)}，字幕不受影响"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>TTS 不可用</span>`;
+    extra += `<span class="cap-state warn" data-tts="error" title="TTS 合成失败${escapeHtml(why)}，字幕不受影响"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>TTS 不可用</span>`;
+  } else {
+    extra += `<span class="cap-state warn" data-tts="none" title="这句没有可朗读的文本（或页面刷新时朗读尚未完成）"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>无朗读音频</span>`;
   }
   if (cap.playErr) {
     extra += `<span class="cap-state warn" title="${escapeHtml(cap.playErr)}"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>朗读播放失败</span>`;
@@ -187,7 +186,7 @@ function capHtml(cap, { latest = false, animate = true } = {}) {
   const rows = rowList(cap);
   const trans = rows.length ? `<div class="cap-trans">${rows.join('')}</div>` : '';
   const label = cap.label ? ` · ${escapeHtml(cap.label)}` : '';
-  return `<li class="cap${latest ? ' is-latest' : ''}${animate ? '' : ' is-enter'}" data-lang="${lc}" data-id="${cap.id}" data-testid="caption-card" tabindex="0" role="article" aria-label="第 ${state.captions.length - state.captions.findIndex((c) => c.id === cap.id)} 句，${langName(lang)}：${escapeHtml(cap.text.slice(0, 40))}">
+  return `<li class="cap${latest ? ' is-latest' : ''}${animate ? '' : ' is-enter'}" data-lang="${lc}" data-id="${cap.id}" data-tts-state="${ttsStateOf(cap)}" data-testid="caption-card" tabindex="0" role="article" aria-label="第 ${state.captions.length - state.captions.findIndex((c) => c.id === cap.id)} 句，${langName(lang)}：${escapeHtml(cap.text.slice(0, 40))}">
   <div class="cap-head">
     <span class="lang-badge ${lc}">${meta.badge}</span>
     <span class="cap-meta">${langName(lang)}${label}</span>
@@ -330,7 +329,7 @@ function renderPending() {
 const METRICS = [
   { key: 'asr', field: 'asr', max: 900 },
   { key: 'mt', field: 'mt', max: 1200 },
-  { key: 'tts', field: 'tts', max: 1800 },
+  { key: 'caption', field: 'caption', max: 1800 },
   { key: 'e2e', field: 'total', max: 3600 },
 ];
 function updateMetrics() {
@@ -424,7 +423,9 @@ function updateBsTtsState() {
   if (!state.speak) text = '朗读已关闭';
   else if (state.speakPaused) text = '朗读已暂停';
   else if (playing) text = '正在朗读';
-  else if (cap && (cap.ttsError || (!cap.tts && state.speak))) text = 'TTS 不可用';
+  else if (cap && cap.ttsPending) text = '朗读合成中…';
+  else if (cap && cap.ttsError) text = 'TTS 不可用';
+  else if (cap && !cap.tts) text = '无朗读音频';
   else text = cap ? '待朗读' : '';
   el.textContent = text;
 }
@@ -540,7 +541,8 @@ async function runJob(job) {
   const fd = new FormData();
   fd.append('audio', blob, filename);
   fd.append('source', job.source || 'auto');
-  fd.append('my_lang', job.myLang || state.myLang);
+  // 12-27 字幕先行：此处显式 my_lang=off 让服务端只做 ASR + 翻译（不内联 TTS）；朗读后置走 /api/tts
+  fd.append('my_lang', 'off');
   fd.append('targets', 'zh,en');
   if (job.voice) fd.append('voice', job.voice);
   fd.append('rate', job.rate || '+0%');
@@ -649,19 +651,19 @@ async function handleUtteranceResponse(job, resp) {
   }
   const detected = normalizeLang(asr.language) || normalizeLang(job.source) || 'zh';
   const translations = normalizeTranslations(resp.translations);
-  const tts = resp.tts && typeof resp.tts === 'object' && resp.tts.audio_url ? resp.tts : null;
-  const ttsError = resp.tts_error || (resp.tts && resp.tts.error) || '';
+  // 12-27 字幕先行：/api/utterance（my_lang=off）只返回 ASR + 翻译，朗读在字幕上屏后后置合成
   const timing = {
     asr: numOrNull(asr.asr_ms),
     mt: mtMs(translations),
-    tts: tts ? numOrNull(tts.ms) : null,
-    total: numOrNull(resp.total_ms),
+    caption: numOrNull(resp.total_ms),
+    tts: null,
+    total: null,
     mtCache: Object.values(translations).some((e) => e && e.provider === 'cache'),
-    ttsCache: !!(tts && numOrNull(tts.ms) === 0),
+    ttsCache: false,
   };
-  if (timing.total == null) {
-    const parts = [timing.asr, timing.mt, timing.tts].filter((v) => v != null);
-    timing.total = parts.length ? parts.reduce((a, b) => a + b, 0) : null;
+  if (timing.caption == null) {
+    const parts = [timing.asr, timing.mt].filter((v) => v != null);
+    timing.caption = parts.length ? parts.reduce((a, b) => a + b, 0) : null;
   }
   const cap = {
     id: uid('cap'),
@@ -674,8 +676,9 @@ async function handleUtteranceResponse(job, resp) {
     sourceParam: job.source || 'auto',
     label: job.label || '',
     translations,
-    tts,
-    ttsError: ttsError ? String(ttsError) : '',
+    tts: null,
+    ttsPending: true,
+    ttsError: '',
     timing,
     played: false,
     playErr: '',
@@ -683,26 +686,72 @@ async function handleUtteranceResponse(job, resp) {
   state.captions.unshift(cap);
   if (state.captions.length > 50) state.captions.length = 50;
   saveSession();
-  appendCaption(cap);
+  appendCaption(cap); // 字幕立刻上屏，不等 TTS
   updateMetrics();
   applyListenUI();
   announce(`第 ${state.captions.length} 句，${langName(detected)}：${text}`);
   if (state.bsOpen) renderBigscreen(cap.id);
-  if (ttsError && state.speak) toast('朗读暂不可用，字幕已正常显示。', { kind: 'info', duration: 2200 });
-  const cfg = { myLang: job.myLang || state.myLang, voice: job.voice || '', rate: job.rate || '+0%', cap };
-  if (tts && state.speak && !state.speakPaused) playCaptionAudio(cap);
-  else if (state.speak && !tts && !ttsError) {
-    // 没有 TTS：仅提示，不阻塞
-    void cfg;
-  }
+  // 朗读后置：按字幕顺序串行合成 /api/tts，不阻塞下一句的识别与翻译
+  ttsChain = ttsChain.then(() => synthesizeCaption(cap)).catch(() => {});
 }
-async function playCaptionAudio(cap) {
-  if (!cap || !cap.tts || !cap.tts.audio_url) return;
+
+/** 仅刷新某张字幕卡的 TTS 脚注与状态，不重建整个字幕流（不打断详情展开 / 滚动） */
+function refreshCaptionCard(cap) {
+  const el = $(`#caption-feed .cap[data-id="${cap.id}"]`);
+  if (el) {
+    el.dataset.ttsState = ttsStateOf(cap);
+    const foot = el.querySelector('.cap-foot');
+    if (foot) foot.outerHTML = footHtml(cap);
+  }
+  updateMetrics();
+  if (state.bsOpen) updateBsTtsState();
+}
+
+/** 后置朗读合成：字幕已上屏后调用 /api/tts → 更新脚注 → 按设置自动播放 */
+async function synthesizeCaption(cap, { autoplay = true } = {}) {
+  if (!cap || !state.captions.includes(cap)) return;
+  const myLang = cap.myLang || state.myLang || 'zh';
+  const plan = readPlan(cap, myLang);
+  const epoch = sessionEpoch;
+  if (!plan || !plan.text) {
+    cap.ttsPending = false;
+    cap.tts = null;
+    cap.ttsError = '';
+    saveSession();
+    refreshCaptionCard(cap);
+    return;
+  }
   try {
-    await speaker.playUrl(cap.tts.audio_url, { id: `auto:${cap.id}` });
+    const { blob, ms, cached } = await postTts({
+      text: plan.text, lang: myLang, voice: cap.voice || undefined, rate: cap.rate || '+0%',
+    });
+    if (epoch !== sessionEpoch || !state.captions.includes(cap)) return; // 会话已清空：丢弃过期结果
+    cap.ttsPending = false;
+    cap.ttsError = '';
+    cap.tts = { lang: myLang, voice: cap.voice || '', ms, text: plan.text, cached: !!cached };
+    cap.timing.tts = numOrNull(ms);
+    cap.timing.ttsCache = !!cached;
+    const captionMs = cap.timing.caption != null ? cap.timing.caption : 0;
+    cap.timing.total = captionMs + (numOrNull(ms) || 0);
+    saveSession();
+    refreshCaptionCard(cap);
+    if (autoplay && state.speak && !state.speakPaused && !manualPlay.has(cap.id) && epoch === sessionEpoch) {
+      try {
+        await speaker.playBlob(blob, { id: `auto:${cap.id}` });
+      } catch (err) {
+        cap.playErr = errorMessage(err, '朗读播放失败');
+        refreshCaptionCard(cap);
+      }
+    }
   } catch (err) {
-    cap.playErr = errorMessage(err, '朗读播放失败');
-    updatePlaybackUI();
+    if (epoch !== sessionEpoch || !state.captions.includes(cap)) return;
+    cap.ttsPending = false;
+    cap.tts = null;
+    cap.ttsError = errorMessage(err, '朗读暂不可用');
+    saveSession();
+    refreshCaptionCard(cap);
+    if (state.speak) toast('朗读暂不可用，字幕已正常显示。', { kind: 'info', duration: 2200 });
+    if (isOfflineError(err)) checkHealth({ silent: true });
   }
 }
 
@@ -714,6 +763,7 @@ function currentReadTarget(cap) {
 async function replayCaption(id) {
   const cap = state.captions.find((c) => c.id === id);
   if (!cap) return;
+  manualPlay.add(id); // 手动朗读优先：后置自动合成完成时不再覆盖手动播放
   const cur = speaker.currentId;
   const reading = cur === `auto:${id}` || cur === `replay:${id}`;
   if (reading) {
@@ -781,6 +831,7 @@ async function retryTranslation(capId, target) {
       if (mt != null) {
         const delta = cap.timing.mt != null ? Math.max(0, mt - cap.timing.mt) : mt;
         cap.timing.mt = mt;
+        if (cap.timing.caption != null) cap.timing.caption += delta; // 字幕上屏 = ASR + 翻译，补译文后同步
         if (cap.timing.total != null) cap.timing.total += delta;
       }
     }
@@ -1073,8 +1124,8 @@ lines.push('- 链路：本机 Whisper ASR → 在线翻译 → edge 神经 TTS�
     lines.push('**原文**', '', `> ${cap.text.replace(/\r?\n+/g, ' ')}`, '');
     if (lang !== 'en' && tr.en && pickText(tr.en)) lines.push('**English**', '', `> ${tr.en.text.replace(/\r?\n+/g, ' ')}`, '');
     if (lang !== 'zh' && tr.zh && pickText(tr.zh) && tr.zh.text.trim() !== cap.text.trim()) lines.push('**中文**', '', `> ${tr.zh.text.replace(/\r?\n+/g, ' ')}`, '');
-    const ttsNote = cap.ttsError ? ' · TTS 不可用' : (!cap.tts ? ' · 无朗读音频' : '');
-    lines.push(`*ASR ${fmtSec(t.asr)} · MT ${fmtSec(t.mt)} · TTS ${fmtSec(t.tts)} · 端到端 ${fmtSec(t.total)}${ttsNote}*`, '');
+    const ttsNote = cap.ttsError ? ' · TTS 不可用' : (cap.ttsPending ? ' · 朗读合成中' : (!cap.tts ? ' · 无朗读音频' : ''));
+    lines.push(`*ASR ${fmtSec(t.asr)} · MT ${fmtSec(t.mt)} · 字幕上屏 ${fmtSec(t.caption)} · TTS ${fmtSec(t.tts)} · 端到端 ${fmtSec(t.total)}${ttsNote}*`, '');
     lines.push('---', '');
   });
   lines.push('> 由一路同声 EchoWay 在本机生成 · 听力无障碍 · 粤 · 普 · 英');
@@ -1111,6 +1162,8 @@ function confirmClear() {
   closeClearModal();
   sessionEpoch += 1;
   queue = [];
+  ttsChain = Promise.resolve();
+  manualPlay.clear();
   pendingError = null;
   micAuto = false;
   pttHeld = false;
@@ -1293,7 +1346,7 @@ function togglePause() {
     if (speaker.isPaused()) speaker.resume();
     else {
       const latest = state.captions[0];
-      if (latest && latest.tts && latest.tts.audio_url) playCaptionAudio(latest);
+      if (latest && (latest.tts || latest.ttsPending)) void replayCaption(latest.id);
     }
   }
   updatePauseUI();

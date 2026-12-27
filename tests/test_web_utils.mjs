@@ -11,7 +11,7 @@ const src = readFileSync(path.join(ROOT, 'web/js/util.js'), 'utf8');
 const util = await import('data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64'));
 const {
   LANG_META, normalizeLang, langMeta, langName, pad2, fmtSec, clamp,
-  escapeHtml, rateParam, rateText, uid,
+  escapeHtml, rateParam, rateText, uid, pickText, readPlan,
 } = util;
 
 let passed = 0;
@@ -116,6 +116,52 @@ check('uid 带前缀且可区分', () => {
   assert.ok(a.length > 8);
   assert.notEqual(a, b);
   assert.match(uid('m'), /^m_[a-z0-9]+$/);
+});
+
+check('pickText / readPlan 朗读文本选择（与后端同族读原文 / 跨族读译文一致）', () => {
+  assert.equal(pickText({ text: '  hello  ' }), '  hello  ');
+  assert.equal(pickText({ text: '   ' }), '');
+  assert.equal(pickText({ text: null }), '');
+  assert.equal(pickText(null), '');
+  assert.equal(pickText(undefined), '');
+
+  const capYue = {
+    lang: 'yue',
+    text: '早晨，今日天气好好。',
+    translations: {
+      zh: { text: '早晨，今天天气很好。' },
+      en: { text: 'Good morning, the weather is nice today.' },
+    },
+  };
+  // 粤语源 + 想听英文 → 读 en 译文
+  assert.deepEqual(readPlan(capYue, 'en'), { text: 'Good morning, the weather is nice today.', target: 'en' });
+  // 粤语源 + 想听中文 → 同族读原文；target 保留源语
+  assert.deepEqual(readPlan(capYue, 'zh'), { text: '早晨，今日天气好好。', target: 'yue', source: true });
+  assert.deepEqual(readPlan(capYue, 'yue'), { text: '早晨，今日天气好好。', target: 'yue', source: true });
+
+  const capEn = {
+    lang: 'en',
+    text: 'Good morning class.',
+    translations: { zh: { text: '早上好，同学们。' }, en: { text: 'Good morning class.' } },
+  };
+  // 英文源 + 想听英文 → 读原文；想听中文 → 读 zh 译文（zh-HK 归一到 zh）
+  assert.deepEqual(readPlan(capEn, 'en'), { text: 'Good morning class.', target: 'en', source: true });
+  assert.deepEqual(readPlan(capEn, 'zh'), { text: '早上好，同学们。', target: 'zh' });
+  assert.deepEqual(readPlan(capEn, 'zh-HK'), { text: '早上好，同学们。', target: 'zh' });
+
+  // 没有可朗读译文 → null（不发起 /api/tts）
+  assert.equal(readPlan({ lang: 'zh', text: '你好', translations: {} }, 'en'), null);
+  assert.equal(readPlan({ lang: 'en', text: 'hi', translations: {} }, 'zh'), null);
+  assert.equal(readPlan({ lang: 'zh', text: '你好', translations: { en: { text: null } } }, 'en'), null);
+  assert.equal(readPlan({ lang: 'zh', text: '', translations: {} }, 'en'), null);
+
+  // 未知 lang 按 zh 处理（同族读原文）；未知 myLang 回退 zh
+  assert.deepEqual(
+    readPlan({ lang: 'ja', text: 'こんにちは', translations: { zh: { text: '你好' } } }, 'zh'),
+    { text: 'こんにちは', target: 'zh', source: true },
+  );
+  assert.deepEqual(readPlan({ lang: 'zh', text: '你好', translations: {} }, 'fr'), { text: '你好', target: 'zh', source: true });
+  assert.equal(readPlan(null, 'en'), null);
 });
 
 console.log(`\n== 结果：${passed} 通过，${failures.length} 失败 ==`);

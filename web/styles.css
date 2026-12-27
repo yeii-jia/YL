@@ -635,7 +635,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .m-bar b { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--amber); transition: width .55s var(--ease); }
 .metric[data-metric="asr"] .m-bar b { background: var(--amber); }
 .metric[data-metric="mt"] .m-bar b { background: var(--coral); }
-.metric[data-metric="tts"] .m-bar b { background: var(--mint); }
+.metric[data-metric="caption"] .m-bar b { background: var(--mint); }
 .metric[data-metric="e2e"] .m-bar b { background: linear-gradient(90deg, var(--coral), var(--amber)); }
 .metric[data-metric="e2e"] { background: rgba(255, 200, 87, .05); border-color: rgba(255, 200, 87, .14); }
 

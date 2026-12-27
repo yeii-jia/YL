@@ -1,0 +1,68 @@
+{
+  "ok": true,
+  "steps": [
+    {
+      "name": "字幕卡已上屏",
+      "ok": true,
+      "detail": "10.53s; id=cap_my5g5rd1nm5t84; tts-state=pending; foot='ASR 7.2s\\n·\\nMT 3.2s\\n·\\n字幕 10.4s\\nTTS 合成中'"
+    },
+    {
+      "name": "TTS 后置合成完成",
+      "ok": true,
+      "detail": "caption 后 3.08s（总计 13.66s）; state=done; foot='ASR 7.2s\\n·\\nMT 3.2s\\n·\\n字幕 10.4s\\n·\\nTTS 3.1s\\n·\\n端到端 13.5s'"
+    },
+    {
+      "name": "脚注包含 ASR / MT / 字幕 / TTS / 端到端",
+      "ok": true,
+      "detail": "ASR 7.2s\n·\nMT 3.2s\n·\n字幕 10.4s\n·\nTTS 3.1s\n·\n端到端 13.5s"
+    },
+    {
+      "name": "延迟仪表（ASR/翻译/字幕上屏/端到端）",
+      "ok": true,
+      "detail": "ASR=7.2s MT=3.2s 字幕=10.4s 端到端=13.5s"
+    },
+    {
+      "name": "会话持久化不含音频 blob/URL，含 tts 元数据与 caption 计时",
+      "ok": true,
+      "detail": "bytes=1002 bad_persist=False"
+    },
+    {
+      "name": "TTS 完成后自动朗读",
+      "ok": true,
+      "detail": "is-playing"
+    },
+    {
+      "name": "点击朗读 → 播放并显示正在播放状态",
+      "ok": true,
+      "detail": "cap-btn is-playing"
+    },
+    {
+      "name": "再次点击朗读 → 停止播放",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "无控制台错误",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "无 5xx 响应",
+      "ok": true,
+      "detail": "none"
+    }
+  ],
+  "state_at_caption": "pending",
+  "foot_at_caption": "ASR 7.2s\n·\nMT 3.2s\n·\n字幕 10.4s\nTTS 合成中",
+  "foot_done": "ASR 7.2s\n·\nMT 3.2s\n·\n字幕 10.4s\n·\nTTS 3.1s\n·\n端到端 13.5s",
+  "t_caption": 10.53,
+  "t_tts_after_caption": 3.08,
+  "metrics": {
+    "asr": "7.2s",
+    "mt": "3.2s",
+    "caption": "10.4s",
+    "e2e": "13.5s"
+  },
+  "console_errors": [],
+  "bad_responses": []
+}

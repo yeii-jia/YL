@@ -313,16 +313,18 @@ $env:ECHOWAY_TRANSLATE_PROVIDER = "local"
 | **后端单请求 `/api/utterance`** | **5.6–8.4s**（正常） | 粤→英 7.7s、英→zh 8.4s、粤→yue 7.3s、zh→off 5.6s |
 | 同上（CPU 被其它任务抢占/冷启动） | 11.2–18.1s | 09:17 与下载并发时观测：mixed auto ASR 11.4s + MT 5.4s + TTS 1.4s = 18.1s |
 | 拍照翻译整请求（含 TTS） | 9.5–14.0s | 正常 10.4–12.1s；OCR+翻译（off）1.6–10s |
-| 前端「点示例 → 字幕出现」 | 约 **10–19s/句** | = 录音/上传窗口 + 后端单请求 + 前端渲染/播放缓冲；与 `PRODUCT.md` 及 README 的「10–19s/句」一致 |
+| 前端「点示例 → 字幕出现」（12-27 起：字幕先行、朗读后置） | 冷 **7.3–11.0s**（均 8.9s；剔除首请求启动排队 8.3s）、热 3.4–6.6s（均 5.0s） | 固定 4 样本（`tools/latency_breakdown.py --mode deferred`）；字幕 = ASR + 翻译 + 渲染/上传；朗读不再占用字幕等待，详见 `EVALUATION.md §12.8` |
+| 前端「点示例 → 语音就绪」（12-27 后置口径） | 冷 11.4–14.6s（均 12.4s）、热 5.0–5.1s | 与旧同步口径（字幕=语音同一刻）对照：12-27 同服务复测 inline 冷 9.0–16.0s 均 12.51s、热 4.7–5.8s 均 5.00s |
+| 前端「点示例 → 字幕出现」（旧同步口径，12-16 原链路） | 约 **10–19s/句** | = 录音/上传窗口 + 后端单请求（含 TTS）+ 前端渲染/播放缓冲；现已改口径，保留作历史对照 |
 
 **未达 ≤3.5s 的原因（诚实归因）**：
 
 1. **整段批处理，没有流式 ASR**：Whisper 必须等整句（当前按 10–12s 示例整段）解码完才返回；`small` int8 在 8 核 CPU 上 RTF 0.43–0.85，光 ASR 就超过 3.5s。Whisper 自带的 streaming 需要分段 + 交叉解码，本机 CPU 上会进一步放大总耗时。
 2. **远程翻译往返**：MyMemory 单次 0.7–1.1s 属正常，长句 5.7s，无本地低延迟 NMT（本地 Marian 质量不达标且加载重）；无法并行于 ASR（要等文本）。
-3. **远程 TTS 往返**：edge-tts 单次 1.2–2.4s，虽可与字幕并行（字幕先出，TTS 后到），但「有声」时刻仍晚 1–2s。
+3. **远程 TTS 往返**：edge-tts 单次 2.4–4.2s（12-27 基准）；**12-27 起 TTS 后置，不再阻塞字幕**，但「有声」时刻仍比字幕晚 2.4–4.2s。
 4. **硬件**：无 GPU；`base` 虽快 2–3 倍，但粤语/混说质量不可接受。
 
-**已做/可做的缓解**：ASR 结果先出、TTS 与渲染并行；音频/TTS/翻译三级内存缓存（重播/重复示例 4ms–0.4s）；`/api/asr`、`/api/translate`、`/api/tts` 拆开供前端流水线；`base` 轻量模式可选。**后续路线**（未实现）：VAD 流式分段（每 1.5–2s 出增量字幕）、小模型 + 热词/上下文缓存、本地量化 NMT 或低延迟翻译服务、TTS 边生成边播放、GPU/Apple Silicon 部署。
+**已做/可做的缓解**：**12-27 起字幕先行、朗读后置**（前端以 `my_lang=off` 调 `/api/utterance` 先拿 ASR+翻译，字幕立即上屏；随后按 `readPlan(cap, myLang)` 单独 `POST /api/tts` 后置合成并播放；字幕关键路径固定省一个 TTS 段 2.4–4.2s，同服务 12-27 实测冷均 12.5→8.9s）；音频/TTS/翻译三级内存缓存（重播/重复示例 4ms–0.4s）；`/api/asr`、`/api/translate`、`/api/tts` 拆开供前端流水线；`base` 轻量模式可选。**后续路线**（未实现）：VAD 流式分段（每 1.5–2s 出增量字幕）、小模型 + 热词/上下文缓存、本地量化 NMT 或低延迟翻译服务、TTS 边生成边播放、GPU/Apple Silicon 部署。
 
 ---
 
@@ -348,7 +350,7 @@ $env:ECHOWAY_TRANSLATE_PROVIDER = "local"
 ## 9. 已知限制
 
 1. **准确率**：`small` 对粤语口语转写为书面中文时偶尔丢方言语气（「嚟到」→「来到」）、个别词听错（混说句「更轻松」→「更轻重感」）；`base` 明显更差，仅作轻量实验。无粤语专用 `yue` token（large-v3 未评估）。
-2. **延迟**：见 §7；单句 10–19s，未达 ≤3.5s。
+2. **延迟**：见 §7；旧同步口径单句 10–19s（12-27 复测冷 9.0–16.0s、热 3.4–6.1s）；12-27 起字幕先行（冷均 8.9s、热 5.0s；语音就绪冷均 12.4s），**均未达 ≤3.5s**，ASR 是字幕上屏的主要耗时（冷占 46–67%、热约 99.7%，`EVALUATION.md §12.8`）。
 3. **翻译依赖 MyMemory**：无 SLA；断网/限流时 `/api/translate` 503、同传/图片翻译降级为「原文 + 错误」。本地 Marian 默认关闭且质量低、仅 zh→en 有缓存；en→zh 未下载成功。
 4. **TTS 依赖 edge-tts 端点**：断网不可用；音色固定 7 个；`edge-tts` 为逆向 Edge 朗读接口，上游变动可能失效。
 5. **OCR**：手写体、花哨排版、低对比/小字号、旋转/透视严重的照片未验证；当前示例图是「干净可 OCR」的样张；OCR 耗时 3–5s 对 1080p 级图片，超大图会先缩放。
@@ -374,8 +376,11 @@ python app.py
 python server/smoke_test.py
 # 4) 重新生成素材（需联网调用 edge-tts；图片始终重绘）
 python samples/gen_samples.py --force
+# 5) 12-27 可复现延迟基准（固定 4 样本；先启动服务并等 /api/health 的 asr.ready=true）
+python tools/latency_breakdown.py --mode inline   --out latency_inline.json
+python tools/latency_breakdown.py --mode deferred --out latency_deferred.json
 ```
 
-基准脚本（在 `_research/`，不入库）：`python _research/bench_asr.py --models base,small --vad 1`；`python _research/local_mt_probe.py`；`python _research/tts_probe.py`。原始输出：`_research/bench_asr_base.json`、`_research/bench_asr_small_vad.json`、`_research/smoke.log`、`_research/local_mt_probe.log`、`_research/server_run.log`。
+历史研究基准脚本（在 `_research/`，不入库）：`python _research/bench_asr.py --models base,small --vad 1`；`python _research/local_mt_probe.py`；`python _research/tts_probe.py`。**12-27 起固定 4 样本延迟基准已入库**：`tools/latency_breakdown.py`，原始 JSON 在 `docs/benchmark/`。历史原始输出：`_research/bench_asr_base.json`、`_research/bench_asr_small_vad.json`、`_research/smoke.log`、`_research/local_mt_probe.log`、`_research/server_run.log`。
 
 > 说明：`_research/` 是本地研究草稿/日志目录（`.gitignore`），不随仓库提交；本文与 `docs/EVALUATION.md` 是入库版本，数字一致。

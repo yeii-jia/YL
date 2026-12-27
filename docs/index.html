@@ -66,10 +66,10 @@
 
   <div class="grid">
     <div class="card"><h2>它是什麼</h2><p>面向課堂的語音無障礙工具：麥克風或示例音訊 → 本機分句辨識 → 線上翻譯 → 雙語字幕卡 + 語音朗讀；一鍵投屏成大號課堂字幕；拍照選單／告示做行級 OCR 翻譯與朗讀。</p></div>
-<div class="card"><h2>如實說明</h2><p>這是一個<b>本地單機應用</b>（非公網在線 Demo）：需在自己電腦上 <code>python app.py</code> 運行（Windows 可雙擊 <code>start.bat</code> 一鍵啟動；見 README）。本頁提供兩版真實錄製影片與截圖；評審可按 README 在 5 分鐘內本機複現。</p></div>
+    <div class="card"><h2>如實說明</h2><p>這是一個<b>本地單機應用</b>（非公網在線 Demo）：需在自己電腦上 <code>python app.py</code> 運行（Windows 可雙擊 <code>start.bat</code> 一鍵啟動；見 README）。本頁提供兩版真實錄製影片與截圖；評審可按 README 在 5 分鐘內本機複現。若 GitHub Pages 在你的網路打不開，可在倉庫根目錄執行 <code>python -m http.server 8080 -d docs</code> 後打開 <code>http://127.0.0.1:8080/</code> 預覽同一頁。</p></div>
   </div>
 
-  <h2 style="font-size:1.15rem;margin:30px 0 4px">本機實測摘要（2026-12-16 首測 · 12-20 復測 · Ryzen 7 7735H · 無 GPU）</h2>
+  <h2 style="font-size:1.15rem;margin:30px 0 4px">本機實測摘要（2026-12-16 首測 · 12-20 / 12-25 / 12-27 復測 · Ryzen 7 7735H · 無 GPU）</h2>
   <table>
     <tr><th>項目</th><th>結果</th><th>證據</th></tr>
     <tr><td>後端 smoke</td><td><b>48/48 通過</b></td><td>server/smoke_test.py</td></tr>
@@ -77,7 +77,8 @@
     <tr><td>無障礙靜態審計</td><td>桌面 + 移動 6 視圖 <b>0 問題</b></td><td>docs/A11Y_REPORT.md</td></tr>
     <tr><td>降級探針</td><td>後端離線 / 麥克風被拒 均可讀提示 + 替代路徑</td><td>docs/DEGRADED_PROBES.md</td></tr>
     <tr><td>翻譯引擎</td><td>賽事官方 OpenDev 大模型 <code>deepseek-v4-flash</code>（無 Key 自動回退 MyMemory）；整圖一批翻</td><td>docs/EVALUATION.md §12</td></tr>
-    <tr><td>單句端到端</td><td>冷 10–15s/句、熱 4.5–7.1s（用戶視角）；12-20 復測 B1 7.1s</td><td>docs/EVALUATION.md §12</td></tr>
+    <tr><td>字幕上屏 / 語音就緒<br>（12-27 固定 4 樣本・冷/熱）</td><td><b>字幕冷均 8.9s（7.3–11.0s）／熱 5.0s；語音冷均 12.4s（11.4–14.6s）／熱 5.0s</b>；同一服務舊同步鏈路字幕 12.5s（9.0–16.0s）。12-27 起朗讀後置，字幕關鍵路徑固定省一個 TTS 段（2.4–4.2s）；ASR 仍佔字幕上屏 46–67%（冷）/ 約 99.7%（熱）</td><td>docs/EVALUATION.md §12.8 · <code>tools/latency_breakdown.py</code> · <code>docs/benchmark/</code></td></tr>
+    <tr><td>單句端到端（舊同步口徑）</td><td>冷 10–15s/句、熱 4.5–7.1s（12-20 用戶視角）；12-27 復測冷 9.0–16.0s、熱 3.4–6.1s</td><td>docs/EVALUATION.md §7、§12.8</td></tr>
     <tr><td>拍照翻譯</td><td>選單 13 行 / 告示 6 行全中，9.2 / 8.4s（12-20 冷；原鏈路 12.0 / 10.4s）</td><td>docs/EVALUATION.md §6、§12</td></tr>
   </table>
 
@@ -93,10 +94,11 @@
     <a class="ghost" href="https://github.com/yeii-jia/YL/blob/main/README.md">README（5 分鐘複現）</a>
     <a class="ghost" href="https://github.com/yeii-jia/YL/blob/main/docs/DEMO_SCRIPT.md">DEMO_SCRIPT（旁白與抽幀核驗）</a>
     <a class="ghost" href="https://github.com/yeii-jia/YL/blob/main/docs/ACCEPTANCE.md">ACCEPTANCE</a>
+    <a class="ghost" href="https://github.com/yeii-jia/YL/blob/main/docs/PLATFORM_UPDATE_1227.md">12-27 體檢整改與延遲基準</a>
   </div>
 
   <div class="note">
-    <b>已知限制（如實）</b>：未在真機 Safari / iOS / Android 測試；真實用戶測試計劃 12-17 進行（尚未進行，不虛構）；真實斷網演練未做（頁面離線態與麥克風拒絕已由真實瀏覽器探針驗證；翻譯/TTS 失敗降級由模擬測試覆蓋）；粵語辨識不支援（Whisper small 無粵語 token）；目標 ≤3.5s/句未達成，原因與取捨見 docs/EVALUATION.md §7.3。
+    <b>已知限制（如實）</b>：未在真機 Safari / iOS / Android 測試；真實用戶測試原定 12-17 未進行、12-27 重啟招募（待隊員認領，未進行前不虛構）；真實斷網演練未做（頁面離線態與麥克風拒絕已由真實瀏覽器探針驗證；翻譯/TTS 失敗降級由模擬測試覆蓋）；粵語識別：Whisper small 可轉寫粵語，但無法強制 <code>yue</code> 語言標籤、輸出為書面中文（會丟部分方言字／語氣詞，混說偶有錯字）；目標 ≤3.5s/句未達成（12-27 基準：字幕冷均 8.9s、語音冷均 12.4s，熱 5.0s；ASR 是主瓶頸），原因與取捨見 docs/EVALUATION.md §7.3、§12.8。
   </div>
 </div>
 </body>

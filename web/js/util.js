@@ -28,6 +28,31 @@ export function langName(lang) {
   return l ? LANG_META[l].name : '未知语言';
 }
 
+/** 取翻译条目的可用文本（空串表示没有） */
+export function pickText(entry) {
+  return entry && typeof entry.text === 'string' && entry.text.trim() ? entry.text : '';
+}
+
+/**
+ * 朗读文本选择（与后端「同族读原文 / 跨族读译文」语义一致）：
+ * - myLang = en：英文源读原文；否则读 en 译文；
+ * - myLang = zh / yue：源为中文家族（zh / yue）读原文；英文源读 zh 译文。
+ * 返回 { text, target, source? } 或 null（没有可朗读文本）。
+ */
+export function readPlan(cap, myLang) {
+  const lang = normalizeLang(cap && cap.lang) || 'zh';
+  const tr = (cap && cap.translations) || {};
+  const my = normalizeLang(myLang) || 'zh';
+  if (my === 'en') {
+    if (lang === 'en') return { text: cap.text, target: 'en', source: true };
+    const en = pickText(tr.en);
+    return en ? { text: en, target: 'en' } : null;
+  }
+  if (lang === 'zh' || lang === 'yue') return { text: cap.text, target: lang, source: true };
+  const zh = pickText(tr.zh);
+  return zh ? { text: zh, target: 'zh' } : null;
+}
+
 export const pad2 = (n) => String(n).padStart(2, '0');
 
 export function fmtClock(ts) {

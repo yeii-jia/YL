@@ -93,7 +93,7 @@ export async function postTranslate(payload, { signal } = {}) {
   });
 }
 
-/** POST /api/tts（JSON：text, lang, voice?, rate?）→ { blob, ms } */
+/** POST /api/tts（JSON：text, lang, voice?, rate?）→ { blob, ms, cached, voice } */
 export async function postTts(payload, { signal } = {}) {
   let res;
   try {
@@ -117,7 +117,12 @@ export async function postTts(payload, { signal } = {}) {
     throw new ApiError('语音合成返回了空音频，请稍后重试。', { status: 502, code: 'tts_empty' });
   }
   const ms = Number(res.headers.get('X-TTS-Ms')) || 0;
-  return { blob, ms };
+  return {
+    blob,
+    ms,
+    cached: res.headers.get('X-TTS-Cached') === '1',
+    voice: res.headers.get('X-TTS-Voice') || '',
+  };
 }
 
 /** 判断错误是否属于「本机引擎不可用」 */

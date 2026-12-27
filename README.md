@@ -30,13 +30,13 @@
 | 功能 | 说明 |
 |---|---|
 | 🎙️ 实时同传 | 麦克风连续聆听（静音约 0.9s 自动断句，单段最长 7s）/ 按住说话 / 上传音频 / 一键示例；本机 Whisper 识别后出双语字幕 |
-| 🌐 双语字幕 | 每句显示原文 + 译文（中文 ↔ English），标注识别语言与来源（麦克风/示例/上传），显示 ASR / 翻译 / 朗读 / 端到端耗时（来自 API 实测） |
-| 🔊 神经朗读 | 按"我的收听语言"（粤语 / 普通话 / English）与所选音色朗读；可调语速；每句可重播；首次点击后浏览器才允许自动播放 |
+| 🌐 双语字幕 | 每句显示原文 + 译文（中文 ↔ English），标注识别语言与来源（麦克风/示例/上传），显示 ASR / 翻译 / 字幕上屏 / TTS / 端到端耗时（来自实测）；**字幕在识别+翻译完成时立即上屏，朗读随后合成、不阻塞字幕** |
+| 🔊 神经朗读 | 按"我的收听语言"（粤语 / 普通话 / English）与所选音色朗读；可调语速；每句可重播；首次点击后浏览器才允许自动播放；**朗读后置合成**（字幕先到、声音后到；失败只标「TTS 不可用」） |
 | 🖼️ 拍照翻译 | 上传/拖入/拍摄菜单、告示、幻灯片 → 本机 RapidOCR（PP-OCR 模型）逐行识别 → 逐行翻译并覆盖在图上 → 按收听语言朗读（"朗读全部"） |
 | 📺 课堂大屏 | 一键全屏大字幕投屏，双行对照，自动跟随最新一句；`Esc` 或按钮退出 |
 | ♿ 无障碍 | 字幕字号 ±（90%–140%，大屏 86%–128%）、高对比模式、`aria-live` 读屏播报、`role=log` 字幕流、空格键说话、Tab 焦点可见、全部语音配文字、移动端 390×844 无横向溢出 |
 | 📝 课堂笔记 | 一键导出双语笔记（`echoway-captions.txt`，Markdown 文本含时间戳）；会话历史存 `localStorage`，刷新可回看 |
-| ⏱️ 延迟仪表 | 每句显示 ASR / MT / TTS / 端到端真实耗时（命中缓存时标"缓存"），不隐藏等待 |
+| ⏱️ 延迟仪表 | 每句显示 ASR / 翻译 / **字幕上屏** / TTS / 端到端真实耗时（命中缓存时标"缓存"）；字幕上屏与语音就绪分列，不隐藏等待 |
 | 🔒 隐私优先 | 音频与图片只在本机识别、不落盘、不离开设备；仅待翻译文本发往 AI 翻译服务（接入赛事官方 OpenDev 大模型；未配置 Key 时回退 MyMemory）、待朗读文本发往 edge-tts；无需自备 Key、无数据库；服务端仅内存缓存音频（20 分钟） |
 | 🧯 降级与容错 | 翻译失败仍显示原文并标注可重试；TTS 失败不阻塞字幕；后端离线时页面给出中文提示与重试；所有错误有可读中文信息 |
 
@@ -95,10 +95,11 @@ python app.py
 
 # 终端 2：
 python -m unittest discover -s tests -p "test_*.py"   # 单元测试 39 项（无需服务，约 1s）
-node tests/test_web_utils.mjs                          # 前端工具函数 8 项（Node 18+，无需服务与浏览器）
-python tools/link_audit.py                             # 文档站内链接审计（20 文件 91 链接，0 断链）
+node tests/test_web_utils.mjs                          # 前端工具函数 9 项（Node 18+，无需服务与浏览器）
+python tools/link_audit.py                             # 文档站内链接审计（21 文件 116 链接，0 断链）
 python server/smoke_test.py        # 后端 48 项冒烟（约 90–120s）
 python tools/ui_e2e.py             # Playwright 真实浏览器端到端 25 项（约 3–5 分钟），产出 docs/E2E_REPORT.md + 截图
+python tools/latency_breakdown.py --mode deferred   # 12-27 固定 4 样本延迟基准（详见「实测性能」与 docs/EVALUATION.md §12.8）
 python tools/a11y_audit.py         # 无障碍静态审计（桌面 3 视图 + 移动端 3 视图），产出 docs/A11Y_REPORT.md
 python tools/state_probes.py       # 降级探针：后端离线 / 麦克风权限被拒（真实浏览器拦截），产出 docs/DEGRADED_PROBES.md
 python tools/record_demo.py --profile short        # 1 分钟演示（需已装 playwright + ffmpeg）
@@ -115,15 +116,17 @@ python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 
 | 环节 | 实测（本机） | 说明 |
 |---|---|---|
-| ASR（Whisper small, CPU int8） | 约 **5.3–8.8s** / 10–12s 音频；服务内 3.5–6.0s；RTF **0.28–0.85** | `base` 快 2–3 倍但粤语/混说质量明显下降，故默认 `small` |
-| 翻译（官方 OpenDev `deepseek-v4-flash`，带内存缓存） | 单句 **2.5–4.0s**；整图一次性批量（6–13 行）**3.3–3.8s**；缓存命中 **3–26ms** | 粤语/混说/菜单术语质量明显优于 MyMemory；失败自动回退 MyMemory（0.7–1.1s 常态、长尾 5.7s）；本地 NMT 默认关闭 |
-| TTS（edge-tts，7 个音色） | **1.2–2.4s** 常态；长尾 **6.6s**；缓存命中 **4–5ms** | 语音合成不阻塞字幕展示 |
+| ASR（Whisper small, CPU int8） | 约 **5.3–8.8s** / 10–12s 音频；12-27 固定 4 样本 **3.2–6.9s**；RTF **0.28–0.85** | `base` 快 2–3 倍但粤语/混说质量明显下降，故默认 `small`；**12-27 基线中占字幕上屏 46–67%（冷）/ 约 99.7%（热）** |
+| 翻译（官方 OpenDev `deepseek-v4-flash`，带内存缓存） | 单句 **2.5–4.0s**（12-27 基准 2.8–3.9s、长尾 7.9s）；整图一次性批量（6–13 行）**3.3–3.8s**；缓存命中 **3–26ms** | 粤语/混说/菜单术语质量明显优于 MyMemory；失败自动回退 MyMemory（0.7–1.1s 常态、长尾 5.7s）；本地 NMT 默认关闭 |
+| TTS（edge-tts，7 个音色） | **1.2–2.4s** 常态；12-27 后置基准 **2.6–4.2s**；长尾 **6.6s**；缓存命中 **4–5ms** | **12-27 起移出字幕关键路径**：字幕上屏后才合成与播放，失败不影响字幕（见 `EVALUATION.md §12.8`） |
 | OCR（RapidOCR） | 菜单 1080×1640 **1.5–3.1s**；告示 1280×960 **1.6–3.0s** | 干净样张，13 行 / 6 行全置信度识别 |
-| 后端单请求 `/api/utterance` | 冷（12-20 实测）**10.3–11.9s**；翻译/TTS 缓存热时 **4.5–7.1s**（仅 ASR 段）；旧 MyMemory 链路空闲 5.6–8.4s | 含 ASR+翻译+TTS；ASR 仍是最大项 |
+| **字幕上屏**（开口/点示例 → 字幕出现；12-27 两阶段） | 固定 4 样本：冷 **8.9s**（7.3–11.0s；首个请求启动排队剔除后 8.3s）；热缓存 **5.0s** | = ASR + 翻译，**不含 TTS**；旧同步链路（12-27 复测）冷 12.5s（9.0–16.0s）、热 5.0s |
+| **语音就绪**（字幕出现 → 朗读可播；12-27 两阶段） | 冷 **12.4s**（11.4–14.6s）；热缓存 **5.0s** | = 字幕上屏 + 后置 TTS（冷 2.4–4.2s）；旧链路与字幕同在 12.5s |
+| 后端单请求 `/api/utterance`（旧同步口径） | 冷（12-27 复测）**9.0–16.0s**（均 12.5s）；热 **3.4–6.1s**（均 5.0s，仅 ASR 段） | 12-25 及以前口径：含 ASR+翻译+TTS；12-27 起前端改用 `my_lang=off` 分段 |
 | 后端单请求 `/api/image/translate` | 冷（12-20 实测）**8.4–9.2s**（OCR 2.6–3.1s + 批量翻译 3.3–3.8s + TTS 2.2–2.4s）；热缓存 **1.4s**；旧 MyMemory 链路 9.5–14.0s | 菜单 13 行、告示 6 行；OpenDev 把 13 次串行翻译合并为 1 次批量请求 |
-| 用户视角端到端（开口/点示例 → 字幕+语音） | 约 **10–15s/句**（冷）；热缓存 **4.5–7.1s**（E2E 12-20 10:08 复跑）；旧 MyMemory E2E 记录 11.9s / 7.7s（12-16） | 含前端静音断句（约 1.2–1.5s）与渲染/播放缓冲；见 E2E_REPORT |
+| 用户视角端到端（开口/点示例 → 字幕+语音） | 冷 **11.4–14.6s**（字幕 8.9s + 后置 TTS 3.5s）；热缓存 **5.0s**；旧同步链路冷 12.5s / 热 5.0s（12-27 复测）；旧 MyMemory E2E 记录 11.9s / 7.7s（12-16） | 含前端静音断句（约 1.2–1.5s）与渲染/播放缓冲；见 E2E_REPORT 与 `EVALUATION.md §12.8` |
 
-**关于"单句端到端 ≤3.5s"的目标**：当前实现**未达到**。原因：① Whisper 整段批处理，10–12s 音频在 8 核 CPU 上单项就要 3.4–8.8s，流式增量解码未实现；② 翻译串行在 ASR 之后（官方 OpenDev 2.5–4.0s/句；回退 MyMemory 0.8–1.1s、长尾 5.7s）；③ TTS 在译文之后（1.2–2.4s、长尾 6.6s）；④ 无 GPU，`base` 速度换质量不可接受。已做的缓解：12-20 接入赛事官方 OpenDev 大模型——翻译质量提升、图片整图批量（13 次串行→1 次）把图片冷启动从 12–14s 降到 8.4–9.2s、单句冷启动 ~10–15s；另字幕先于 TTS 展示、三级内存缓存、一次往返的同传端点、模型 `small` int8 调优。详见 `docs/EVALUATION.md §7.3` 与 `§12`，我们选择把真实数字放在界面和文档里，而不是把目标写成已达。
+**关于"单句端到端 ≤3.5s"的目标**：当前实现**未达到**，我们如实标「未达」。原因：① Whisper 整段批处理，10–12s 音频在 8 核 CPU 上单项就要 3.2–8.8s，流式增量解码未实现——**12-27 基准里 ASR 占字幕上屏的 46–67%（冷）、热缓存时约 99.7%，是绝对瓶颈**；② 翻译串行在 ASR 之后（官方 OpenDev 2.5–4.0s/句；回退 MyMemory 0.8–1.1s、长尾 5.7s）；③ 无 GPU，`base` 速度换质量不可接受。12-27 已做的结构改动：**把朗读从字幕关键路径移出**（前端先以 `my_lang=off` 拿字幕，再单独 `POST /api/tts` 后置朗读），字幕上屏从「ASR+翻译+TTS」降为「ASR+翻译」，固定省掉一个 TTS 段（冷 2.4–4.2s）；同一服务、同一 4 样本对比：字幕上屏冷均 12.5s → **8.9s**（热均 5.0s → 5.0s），语音就绪 12.5s → 12.4s（基本不变）。另外 12-20 接入赛事官方 OpenDev 大模型已把图片冷启动从 12–14s 降到 8.4–9.2s（13 次串行→1 次批量）。完整原始数据、脚本、冷/热口径与逐例差异见 `docs/EVALUATION.md §12.8` 与 `docs/benchmark/`；下一步是流式 ASR / GPU / 并行翻译，而不是把目标写成已达。
 
 ## 技术栈
 
@@ -193,11 +196,12 @@ YL/
 ├─ samples/                # 示例音频（粤/普/英/混说 mp3+wav）与图片（菜单/告示）+ README + gen_samples.py
 ├─ docs/                   # 产品、API、评测、验收、演示、团队、截图与视频
 │  ├─ PRODUCT.md · API.md · FEASIBILITY.md · EVALUATION.md
-│  ├─ ARCHITECTURE.md · E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md
+│  ├─ ARCHITECTURE.md · E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md · USER_TEST.md · CP3_SUBMISSION.md · PLATFORM_UPDATE_1227.md
 │  ├─ demo/ (两版 mp4 + srt + 旁白 json + slides/)
+│  ├─ benchmark/ (12-27 固定 4 样本延迟基准 JSON + 两阶段探针 JSON)
 │  └─ screenshots/ (E2E 实拍 + demo 关键帧)
-├─ tests/                  # test_core.py（39 项单元测试）· test_web_utils.mjs（前端 8 项）
-├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py · loading_ui_check.py · link_audit.py
+├─ tests/                  # test_core.py（39 项单元测试）· test_web_utils.mjs（前端 9 项）
+├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py · loading_ui_check.py · link_audit.py · latency_breakdown.py
 ├─ .github/workflows/ci.yml  # GitHub Actions：单测 + 前端自测 + 链接审计
 └─ README.md · LICENSE
 ```
@@ -206,23 +210,25 @@ YL/
 
 | 证据 | 结果 | 来源 |
 |---|---|---|
-| 后端冒烟 | **48/48 通过**（12-16 首次；12-20 接入官方 OpenDev 后复跑 48/48；12-25 冷缓存 44/48→46/48（失败项均为 edge-tts 上游瞬时抖动，重试 2→3 次后减少）、热缓存 48/48，见 `§12.7`） | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2`、`§12` |
+| 后端冒烟 | **48/48 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 48/48**；12-25 冷缓存 44/48→46/48 的失败项均为 edge-tts 上游瞬时抖动，重试 2→3 次后减少，见 `§12.7`） | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2`、`§12` |
 | 全新环境复现 | 空目录 + 全新 venv 按 README 安装启动：**48/48 通过**；同时发现并修复 PyAV 版本坑（`av 19` 不兼容 → 固定 `av<17`） | `docs/EVALUATION.md §9.2` |
-| 单元测试 / 静态审计 / CI | Python **39/39**（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方顺序、批量与回退/错误文案/TTS 重试与退避）· 前端 util **8/8** · 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
+| 单元测试 / 静态审计 / CI | Python **39/39**（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方顺序、批量与回退/错误文案/TTS 重试与退避）· 前端 util **9/9**（12-27 新增 `pickText/readPlan`）· 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
 | 一键启动 | Windows `start.ps1` 实机验证：复用当前 Python（`-NoVenv`）与全新克隆自动建 `.venv` 两条路径；macOS/Linux 的 `start.sh` 仅代码审查、未实机运行 | `docs/EVALUATION.md §9.3` |
-| 浏览器端到端 E2E | **25/25 通过**（12-16 首次；12-20、12-25 官方 OpenDev 开启后复跑均 25/25，12-25 主流程 12.8s/10.7s、C1 13 行 17.8s、F4/F4b 无异常/无 5xx） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
+| 浏览器端到端 E2E | **25/25 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 25/25**；12-27 字幕先行后 B1 12.1s（抓取瞬间脚注 `ASR 7.4s · MT 4.4s · 字幕 11.8s · TTS 合成中`）、B2 8.9s、C1 13 行 14.9s、F4/F4b 无异常/无 5xx） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
 | 无障碍静态审计 | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动） | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
 | 降级探针 | **离线态 / 无麦克风权限 均给出可读提示与替代路径**（真实浏览器拦截模拟） | [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) · `docs/screenshots/10–12` |
-| 赛事官方模型接入 | 官方 OpenDev 额度（`deepseek-v4-flash`）用于翻译主链路：单句 2.5–4.0s、整图批量 3.3–3.8s、质量示例、回退与无 Key 行为、为何不用官方 ASR/TTS | `docs/EVALUATION.md §12` |
+| 赛事官方模型接入 | 官方 OpenDev 额度（`deepseek-v4-flash`）用于翻译主链路：单句 2.5–4.0s、整图批量 3.3–3.8s、质量示例、回退与无 Key 行为、为何不用官方 ASR/TTS（12-25 用真实 Key 复验） | `docs/EVALUATION.md §12` |
+| **12-27 延迟基准（可复现）** | 固定 4 样本、冷/热双口径、`inline`（旧同步）vs `deferred`（字幕先行/TTS 后置）两模式；脚本 + 原始 JSON 入库，逐例耗时与核心贡献拆解 | `python tools/latency_breakdown.py` · `docs/EVALUATION.md §12.8` · `docs/benchmark/` |
+| **12-27 官方 CP3 体检整改** | 问题陈述重写（谁/场景/损失）、延迟分段基准与核心贡献、真实队友认领清单、真实用户测试重启、在线展示页不可达的本地替代 | [`docs/PLATFORM_UPDATE_1227.md`](docs/PLATFORM_UPDATE_1227.md) · `docs/EVALUATION.md §12.8` |
 | 延迟与质量实测 | ASR/MT/TTS/OCR/端到端分项、样本、长尾、并发、错误路径 15/15 | [`docs/EVALUATION.md`](docs/EVALUATION.md) |
 | 选型与可行性 | 模型对比、网络限制、本地 MT 实验、最终配置 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) |
 | 验收清单逐项状态 | A–G 共 30+ 项，含证据与未完成项 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) |
 | 演示视频 | 1 分钟（1:01）与完整流程（2:53），含旁白与中文字幕 | `docs/demo/` · 脚本 [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) |
-| 真实用户测试 | **暂缓**（D2 12-17 未进行，待队员安排；`docs/USER_TEST.md` 仅方案与记录表，不虚构数据） | `docs/USER_TEST.md` |
+| 真实用户测试 | **暂缓，12-27 官方反馈后重启招募**（原定 D2 12-17 未进行；`docs/USER_TEST.md` 仅方案与记录表，**不虚构数据**；12-27 起请队员按 `TEAM.md`「待认领」认领） | `docs/USER_TEST.md` · `docs/TEAM.md` |
 
 ## 已知限制（不藏）
 
-- **延迟**：当前冷启动约 10–15s/句（热缓存 4.5–7.1s），未达 ≤3.5s 目标（原因与缓解见上；无 GPU、批处理 ASR、串行翻译/TTS）。
+- **延迟**：12-27 起字幕先上屏（固定 4 样本冷均 8.9s / 热均 5.0s），语音随后（冷均 12.4s / 热均 5.0s）；**仍未达 ≤3.5s** 目标（原因与缓解见上；无 GPU、批处理 ASR 是主瓶颈，流式 ASR 未实现）。
 - **粤语识别**：Whisper `small` 对粤语口语做书面化中文转写（丢部分方言字/语气词），混说偶有错字；不能强制 `yue` 标签；`large` 系列未评估。
 - **翻译**：依赖在线服务——接入赛事官方 OpenDev（`api.openai-next.com`，额度/限速以官方为准；未配置 Key 时回退 MyMemory，无 SLA、匿名额度有限、长尾 5.7s）；本地 NMT 默认关闭（质量差、en→zh 模型未缓存）；离线翻译不可用。
 - **TTS**：依赖 edge-tts 上游接口，可能变动/受网络影响；首次自动播放需用户交互触发。
@@ -243,6 +249,7 @@ YL/
 
 5 人队伍「一路」：叶佳宇（队长）、杨志翔、陈家泰、郭弘翔、慕容志羚（学校/职责见 [`docs/TEAM.md`](docs/TEAM.md)）。
 本次线上初赛采用 **Agent Teams + 人类验收** 的协作方式：Lead agent 负责产品定义/契约/集成/验收/录屏/文档；`pipeline` agent 负责后端与模型管线（`server/`、评测）；`frontend` agent 负责单页应用（`web/`）；人类成员负责选题判断、真实故事与素材、DX、验收与路演。详细分工、写范围与三天节奏见 [`docs/TEAM.md`](docs/TEAM.md)。
+**12-27 官方 CP3 体检后**：真实用户测试与队友认领事项已重新列出（[`docs/TEAM.md`](docs/TEAM.md)「12-27 待认领」），需要每位队友选一块真实动手（3–15 分钟），不再只停留在职责表。
 
 ## 文档索引
 
@@ -260,7 +267,8 @@ YL/
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 两版视频逐场景脚本、旁白稿、录制与核验方法 |
 | [`docs/TEAM.md`](docs/TEAM.md) | 人类成员、Agent 分工、三天节奏 |
 | [`docs/USER_TEST.md`](docs/USER_TEST.md) | 真实用户测试方案与记录表（D2 暂缓，未进行） |
-| [`docs/CP3_SUBMISSION.md`](docs/CP3_SUBMISSION.md) | CP3 项目简介草稿、三分钟路演提纲与评委问答（待项目提交入口开放后使用） |
+| [`docs/CP3_SUBMISSION.md`](docs/CP3_SUBMISSION.md) | CP3 项目简介草稿、三分钟路演提纲与评委问答（12-27 已更新项目说明与平台记录） |
+| [`docs/PLATFORM_UPDATE_1227.md`](docs/PLATFORM_UPDATE_1227.md) | 12-27 官方 CP3 体检反馈逐条回应、平台粘贴稿、队友认领清单 |
 | [`docs/LOADING_UI_CHECK.md`](docs/LOADING_UI_CHECK.md) | 模型加载期 UI 状态与拦截行为验证（5/5） |
 
 ## 排障

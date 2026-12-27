@@ -1,6 +1,6 @@
 # EchoWay E2E 验收报告
 
-- 时间：2026-12-25 14:28:40
+- 时间：2026-12-27 14:12:45
 - 目标：http://127.0.0.1:8000
 - 结果：**25/25 通过**（全部通过）
 
@@ -9,9 +9,9 @@
 | A3 | engine-status 变为 ready | ✅ PASS | 本地引擎 · 就绪 |
 | A1 | 三视图 tab 存在 | ✅ PASS | tab-live/tab-photo/tab-about |
 | B0 | 粤语示例按钮存在 | ✅ PASS |  |
-| B1 | 粤语示例 → 中文原文 + 英文译文字幕 | ✅ PASS | 12.8s; count=1 text="tudents. Welcome to today's AI class. Today we will explore together how to use voice and images to help everyone overcome language barriers.\nASR 12.6s\n·\nMT 缓存\n·\nTTS 缓存\n·\n端到端 12.6s" |
-| B7 | localStorage 写入会话历史 | ✅ PASS | localStorage bytes=1302 |
-| B2 | English 示例 → 英文原文 + 中文译文 | ✅ PASS | count=2 text='ill explore how voice and vision models can help students follow a multilingual class.\n\n中文\n大家早上好，欢迎参加今天的研讨会。在本场会议中，我们将探讨语音和视觉模型如何帮助学生跟上多语言课堂。\nASR 10.7s\n·\nMT 缓存\n·\nTTS 缓存\n·\n端到端 10.7s' |
+| B1 | 粤语示例 → 中文原文 + 英文译文字幕 | ✅ PASS | 12.1s; count=1 text="students. Welcome to today's AI class. Today we will explore together how to use voice and images to help everyone overcome language barriers.\nASR 7.4s\n·\nMT 4.4s\n·\n字幕 11.8s\nTTS 合成中" |
+| B7 | localStorage 写入会话历史 | ✅ PASS | localStorage bytes=1090 |
+| B2 | English 示例 → 英文原文 + 中文译文 | ✅ PASS | count=2 text='l explore how voice and vision models can help students follow a multilingual class.\n\n中文\n大家早上好，欢迎参加今天的研讨会。在本场会议中，我们将探讨语音和视觉模型如何帮助学生在多语言课堂中跟上进度。\nASR 5.3s\n·\nMT 3.6s\n·\n字幕 8.9s\nTTS 合成中' |
 | B4 | 自动/按住说话模式可切换 | ✅ PASS | ptt pressed=true |
 | B3 | 音色与语速控件存在 | ✅ PASS |  |
 | B6 | 延迟仪表显示耗时 | ✅ PASS |  |
@@ -21,20 +21,20 @@
 | D2b | 高对比模式切换生效 | ✅ PASS | '\|\|default' -> 'high-contrast\|high-contrast\|high-contrast' |
 | D3 | 字幕区 aria-live/role | ✅ PASS | aria-live=polite role=log |
 | C0 | 拍照翻译示例按钮存在 | ✅ PASS |  |
-| C1 | 中文菜单示例：OCR ≥4 行 + 英文译文 | ✅ PASS | 17.8s; lines=13 text='EN\nSoup of the Day $15\n12\n\n热饮·冻饮·外卖自取\n\nEN\nHot Drinks · Cold Drinks · Takeaway Self-Pickup\n13\n\n货币单位：港币HKD\n\nEN\nCurrency: Hong Kong Dollars HKD' |
-| C2 | 英文告示示例：旧结果清空 + 中文译文 | ✅ PASS | lines=6 text='our curiosity.\n\n中文\n面向所有学生开放。请携带笔记本电脑与好奇心。\n06\n\nEchoWay · Voice & Multimodal Track · Light refreshments provided\n\n中文\nEchoWay · 语音与多模态专场 · 提供茶点'; stale_old=False |
+| C1 | 中文菜单示例：OCR ≥4 行 + 英文译文 | ✅ PASS | 14.9s; lines=13 text='EN\nSoup of the Day $15\n12\n\n热饮·冻饮·外卖自取\n\nEN\nHot Drinks · Cold Drinks · Takeaway Self-Pickup\n13\n\n货币单位：港币HKD\n\nEN\nCurrency: Hong Kong Dollars HKD' |
+| C2 | 英文告示示例：旧结果清空 + 中文译文 | ✅ PASS | lines=6 text='r curiosity.\n\n中文\n面向所有学生开放。请携带笔记本电脑和你的好奇心。\n06\n\nEchoWay · Voice & Multimodal Track · Light refreshments provided\n\n中文\nEchoWay · 语音与多模态专场 · 提供茶点'; stale_old=False |
 | C3 | 「朗读全部」按钮存在 | ✅ PASS |  |
 | C4 | 上传图片入口存在 | ✅ PASS |  |
-| E1 | 导出笔记触发下载且内容非空 | ✅ PASS | name=echoway-captions.txt bytes=844 head='# 一路同声 EchoWay · 同传笔记\n\n- 导出时间：2026-12-25 14:28:34\n- 记录句数：2 句\n- 我的收听语言：普通话（普通话 · ' |
-| E2 | 清空按钮清空字幕 | ✅ PASS | cards 2->0; text_len 569->0 |
-| G1 | 关于页含项目说明/模型/隐私/GitHub | ✅ PASS | len=2785 |
+| E1 | 导出笔记触发下载且内容非空 | ✅ PASS | name=echoway-captions.txt bytes=872 head='# 一路同声 EchoWay · 同传笔记\n\n- 导出时间：2026-12-27 14:12:40\n- 记录句数：2 句\n- 我的收听语言：普通话（普通话 · ' |
+| E2 | 清空按钮清空字幕 | ✅ PASS | cards 2->0; text_len 601->0 |
+| G1 | 关于页含项目说明/模型/隐私/GitHub | ✅ PASS | len=2805 |
 | D5 | 移动端 390×844 无横向溢出 | ✅ PASS | scrollWidth=390 innerWidth=390 |
 | F4 | 无未捕获页面异常 | ✅ PASS | none |
 | F4b | E2E 期间无 5xx 响应 | ✅ PASS | none |
 
 ## 备注
 
-- latency_caption=12.82s
+- latency_caption=12.10s
 
 ## 截图
 

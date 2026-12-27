@@ -64,9 +64,10 @@
    + 自动播放（浏览器首播需用户交互）；卡片同时进入大屏与导出缓冲
 ```
 
+- **字幕与朗读解耦（12-27）**：前端先以 `my_lang=off` 调 `/api/utterance` 拿字幕（ASR+翻译），字幕立即上屏（`timing.caption` = 字幕上屏；卡片脚注先显示「ASR · MT · 字幕」+「TTS 合成中」）；随后按 `readPlan(cap, myLang)`（同族读原文、跨族读译文、`off`/空跳过）调 `POST /api/tts` 后置合成并自动播放（`speaker.playBlob`，id=`auto:<capId>`）；TTS 失败只在卡片标「TTS 不可用」，不影响字幕；`timing.total` = 字幕上屏 + TTS 合成（`EVALUATION.md §12.8`）。
 - 失败语义：ASR 失败 → 4xx/5xx 结构化错误，卡片不产生；翻译失败 → HTTP 200、`translations[*].text=null`、`error` 可读；TTS 失败 → `tts` 缺失/带错误，字幕照常显示；离线 → 前端 `engine.js` 直接拦截并提示"无法连接本地引擎"，不发起请求。
 - 缓存：翻译（按语言对+文本）与 TTS（按音色+语速+文本）进程内缓存，重复句命中显示"缓存"且耗时≈0–5ms；ASR 无缓存（每次真实推理）。
-- 实测（本机）：ASR 3.4–8.8s、翻译 OpenDev 2.5–4.0s（回退 MyMemory 0.8–1.1s、长尾 5.7s）、TTS 1.2–2.4s（长尾 6.6s），**单句端到端冷 10–15s、热缓存 4.5–7.1s**；12-20 接入官方 OpenDev 前后对比见 `EVALUATION.md` 节 12（12-16 原链路 10–19s 保留在节 7）。
+- 实测（本机，12-27 固定 4 样本）：ASR 3.2–6.9s、翻译 OpenDev 2.9–7.9s、TTS 2.4–4.2s；**字幕上屏冷 7.3–11.0s（均 8.9s）、热 3.4–6.6s（均 5.0s）；语音就绪冷 11.4–14.6s（均 12.4s）、热 5.0–5.1s**；旧同步口径（字幕与语音同一刻）12-27 复测冷 9.0–16.0s（均 12.51s）、热 4.7–5.8s（均 5.00s）。详见 `EVALUATION.md §12.8`；12-20 接入官方 OpenDev 前后对比见 `EVALUATION.md` 节 12（12-16 原链路 10–19s 保留在节 7）。
 
 ### 3.2 拍照翻译（`POST /api/image/translate`）
 
@@ -101,7 +102,7 @@
 | 原生前端无构建 | 录屏/审计脚本可直接点 `data-testid`，评审可复现；无工具链风险 | 代码规模集中在 `live.js/photo.js`；未做组件化 |
 | 单进程、无库、音频内存缓存 | 一条命令可跑、易清理、无持久化隐私面 | 不支持水平扩展/多 worker；重启丢缓存 |
 | 「我的收听语言」语义统一（12-17） | 实时与图片的**朗读语言**都跟随收听语言；图片译文方向仍由源语言决定；切换语言触发重新分析 | 图片"不朗读时译文方向"与收听语言无关，文档已说明 |
-| 目标 ≤3.5s 未达标 | 如实展示冷 10–15s / 热 4.5–7.1s 与原因（整段批处理 ASR、串行翻译/TTS、无 GPU），并在界面/README 明示 | 流式 ASR / 并行化列为后续工作；12-20 起 ASR 整段批处理仍是最大耗时 |
+| 目标 ≤3.5s 未达标 | 如实展示（12-27 起字幕先行：冷均 8.9s、热 5.0s；语音就绪冷均 12.4s；旧同步口径冷均 12.5s）与原因（整段批处理 ASR 占字幕上屏 46–67% 冷 / 约 99.7% 热、无 GPU），并在界面/README 明示 | 12-27 已把朗读移出字幕关键路径；流式 ASR / 并行化列为后续工作 |
 
 ## 5. 隐私边界（数据流视角）
 
@@ -130,8 +131,8 @@
 ## 7. 工程与验证
 
 - **契约**：`docs/API.md` 定义端点、字段、错误码与时限；`web/js/api.js` 只通过这些端点通信；`data-testid` 约定见 `web/index.html` 与 `tools/ui_e2e.py`。
-- **验证脚本**：`server/smoke_test.py`（48 项：health/static/ASR/翻译/TTS/端到端/图片/15 类错误）、`tools/ui_e2e.py`（25 项真实 Chrome E2E，假麦克风 + 真实模型）、`tools/a11y_audit.py`（6 视图）、`tools/state_probes.py`（F1/F3 真实拦截）、`tools/record_demo.py`（录屏 + 旁白 + 抽帧核验）、`tools/loading_ui_check.py`（5 项）、`tools/link_audit.py`（20 文件 91 链接 0 断链）。
-- **单元测试**：`tests/test_core.py` 39 项（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方/错误文案/TTS 重试与退避）；`tests/test_web_utils.mjs` 8 项（`rateText`、语言名、时间/转义等）。CI 在每次 push 跑单测 + compileall + 前端自测 + 链接审计。
+- **验证脚本**：`server/smoke_test.py`（48 项：health/static/ASR/翻译/TTS/端到端/图片/15 类错误）、`tools/ui_e2e.py`（25 项真实 Chrome E2E，假麦克风 + 真实模型）、`tools/a11y_audit.py`（6 视图）、`tools/state_probes.py`（F1/F3 真实拦截）、`tools/record_demo.py`（录屏 + 旁白 + 抽帧核验）、`tools/loading_ui_check.py`（5 项）、`tools/latency_breakdown.py`（12-27 固定 4 样本冷/热延迟基准，见 `EVALUATION.md §12.8`）、`tools/link_audit.py`（21 文件 116 链接 0 断链）。
+- **单元测试**：`tests/test_core.py` 39 项（配置契约/音频缓存/翻译降级与缓存/OpenDev 提供方/错误文案/TTS 重试与退避）；`tests/test_web_utils.mjs` 9 项（`rateText`、语言名、时间/转义、`pickText`/`readPlan` 朗读文本选择）。CI 在每次 push 跑单测 + compileall + 前端自测 + 链接审计。
 - **源码规模**：`server/` 约 2600 行 Python（另含 649 行冒烟脚本），`web/js/` 约 4000 行 JS 加 `index.html`/`styles.css`，`tools/` 约 2000 行；采样与评测脚本在 `_research/`（研究用，未入库）。
 
 ## 8. 扩展点（后续工作）

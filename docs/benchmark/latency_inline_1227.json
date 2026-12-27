@@ -1,0 +1,234 @@
+{
+  "generated_at": "2026-12-27 13:59:20 +0800",
+  "base_url": "http://127.0.0.1:8000",
+  "mode": "inline",
+  "health": {
+    "asr": {
+      "engine": "faster-whisper",
+      "model": "small",
+      "device": "cpu",
+      "compute_type": "int8",
+      "ready": true,
+      "loading": false,
+      "load_ms": 4613
+    },
+    "translate": {
+      "provider": "opendev",
+      "fallback": "mymemory",
+      "ready": true,
+      "provider_order": [
+        "opendev",
+        "mymemory"
+      ],
+      "mymemory_email": false,
+      "opendev": {
+        "enabled": true,
+        "model": "deepseek-v4-flash",
+        "base_url": "https://api.openai-next.com/v1",
+        "timeout_sec": 25
+      },
+      "local": {
+        "ready": false,
+        "loading": false,
+        "enabled": false,
+        "mode": "off",
+        "pairs": [],
+        "pair_errors": {},
+        "zh_en_model": "Helsinki-NLP/opus-mt-zh-en",
+        "en_zh_model": "Helsinki-NLP/opus-mt-en-zh",
+        "error": null
+      }
+    },
+    "tts": {
+      "provider": "edge-tts",
+      "ready": true,
+      "cache": {
+        "items": 0,
+        "max_items": 300
+      }
+    },
+    "ocr": {
+      "engine": "rapidocr",
+      "ready": true,
+      "load_ms": 1756
+    }
+  },
+  "rows": [
+    {
+      "case": "yue",
+      "label": "粤语课堂 → 英文朗读",
+      "asr_lang": "yue",
+      "asr_ms": 6167,
+      "mt_ms": 3609,
+      "mt_providers": {
+        "zh": "passthrough",
+        "en": "opendev"
+      },
+      "tts_ms": 2351,
+      "tts_cached": false,
+      "tts_error": null,
+      "server_total_ms": 12149,
+      "server_caption_ms": 9798,
+      "overhead_ms": 22,
+      "caption_wall_s": 12.16,
+      "audio_wall_s": 12.16,
+      "client_wall_s": 12.16,
+      "_rep": "cold",
+      "_rep_label": "冷"
+    },
+    {
+      "case": "yue",
+      "label": "粤语课堂 → 英文朗读",
+      "asr_lang": "yue",
+      "asr_ms": 5813,
+      "mt_ms": 0,
+      "mt_providers": {
+        "zh": "passthrough",
+        "en": "cache"
+      },
+      "tts_ms": 0,
+      "tts_cached": true,
+      "tts_error": null,
+      "server_total_ms": 5817,
+      "server_caption_ms": 5817,
+      "overhead_ms": 4,
+      "caption_wall_s": 5.83,
+      "audio_wall_s": 5.83,
+      "client_wall_s": 5.83,
+      "_rep": "hot",
+      "_rep_label": "热"
+    },
+    {
+      "case": "zh",
+      "label": "普通话课堂 → 英文朗读",
+      "asr_lang": "zh",
+      "asr_ms": 4884,
+      "mt_ms": 7925,
+      "mt_providers": {
+        "zh": "passthrough",
+        "en": "opendev"
+      },
+      "tts_ms": 3138,
+      "tts_cached": false,
+      "tts_error": null,
+      "server_total_ms": 15952,
+      "server_caption_ms": 12814,
+      "overhead_ms": 5,
+      "caption_wall_s": 15.96,
+      "audio_wall_s": 15.96,
+      "client_wall_s": 15.96,
+      "_rep": "cold",
+      "_rep_label": "冷"
+    },
+    {
+      "case": "zh",
+      "label": "普通话课堂 → 英文朗读",
+      "asr_lang": "zh",
+      "asr_ms": 4656,
+      "mt_ms": 0,
+      "mt_providers": {
+        "zh": "passthrough",
+        "en": "cache"
+      },
+      "tts_ms": 0,
+      "tts_cached": true,
+      "tts_error": null,
+      "server_total_ms": 4659,
+      "server_caption_ms": 4659,
+      "overhead_ms": 3,
+      "caption_wall_s": 4.67,
+      "audio_wall_s": 4.67,
+      "client_wall_s": 4.67,
+      "_rep": "hot",
+      "_rep_label": "热"
+    },
+    {
+      "case": "en",
+      "label": "英文课堂 → 中文朗读",
+      "asr_lang": "en",
+      "asr_ms": 3169,
+      "mt_ms": 3217,
+      "mt_providers": {
+        "zh": "opendev",
+        "en": "passthrough"
+      },
+      "tts_ms": 2626,
+      "tts_cached": false,
+      "tts_error": null,
+      "server_total_ms": 9019,
+      "server_caption_ms": 6393,
+      "overhead_ms": 7,
+      "caption_wall_s": 9.05,
+      "audio_wall_s": 9.05,
+      "client_wall_s": 9.05,
+      "_rep": "cold",
+      "_rep_label": "冷"
+    },
+    {
+      "case": "en",
+      "label": "英文课堂 → 中文朗读",
+      "asr_lang": "en",
+      "asr_ms": 3321,
+      "mt_ms": 0,
+      "mt_providers": {
+        "zh": "cache",
+        "en": "passthrough"
+      },
+      "tts_ms": 0,
+      "tts_cached": true,
+      "tts_error": null,
+      "server_total_ms": 3325,
+      "server_caption_ms": 3325,
+      "overhead_ms": 4,
+      "caption_wall_s": 3.36,
+      "audio_wall_s": 3.36,
+      "client_wall_s": 3.36,
+      "_rep": "hot",
+      "_rep_label": "热"
+    },
+    {
+      "case": "mixed",
+      "label": "中英混说 → 英文朗读",
+      "asr_lang": "zh",
+      "asr_ms": 6922,
+      "mt_ms": 2808,
+      "mt_providers": {
+        "zh": "passthrough",
+        "en": "opendev"
+      },
+      "tts_ms": 3112,
+      "tts_cached": false,
+      "tts_error": null,
+      "server_total_ms": 12851,
+      "server_caption_ms": 9739,
+      "overhead_ms": 9,
+      "caption_wall_s": 12.86,
+      "audio_wall_s": 12.86,
+      "client_wall_s": 12.86,
+      "_rep": "cold",
+      "_rep_label": "冷"
+    },
+    {
+      "case": "mixed",
+      "label": "中英混说 → 英文朗读",
+      "asr_lang": "zh",
+      "asr_ms": 6108,
+      "mt_ms": 0,
+      "mt_providers": {
+        "zh": "passthrough",
+        "en": "cache"
+      },
+      "tts_ms": 0,
+      "tts_cached": true,
+      "tts_error": null,
+      "server_total_ms": 6112,
+      "server_caption_ms": 6112,
+      "overhead_ms": 4,
+      "caption_wall_s": 6.12,
+      "audio_wall_s": 6.12,
+      "client_wall_s": 6.12,
+      "_rep": "hot",
+      "_rep_label": "热"
+    }
+  ]
+}
