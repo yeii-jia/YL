@@ -7,6 +7,8 @@
 > 状态（2026-12-24）：CP1、CP2 已通过；CP3 材料已提交，当前等待工作人员审核。平台最近同步显示近 7 天 15 次提交、仅 2 天有提交、1 位提交者，因此当前 CP3 扫描对协作证据仍有建议；本地 Git 近期记录也集中在 12-17 与 12-20。不得将历史的 12-20「27 次/跨 3 天」数字当作当前状态，也不通过空提交或代队友提交补足节奏。若有队员真实完成并提交工作，再更新团队证据与平台状态。
 >
 > 状态（2026-12-27）：已收到官方 CP3 体检反馈并完成整改（逐条回应见 [`PLATFORM_UPDATE_1227.md`](PLATFORM_UPDATE_1227.md)）：问题陈述重写（谁/场景/损失）、固定 4 样本延迟基准与「字幕先行 / 朗读后置」改造（[`EVALUATION.md`](EVALUATION.md) §12.8）、真实队友认领清单（[`TEAM.md`](TEAM.md)「12-27 待认领」）。平台提交与近期提交同步状态以队长在平台复核为准（本机无法代查）；**真实用户测试仍待队员认领后实际进行**。未新增空提交，也未把职责表写成完成。
+>
+> 状态（2026-12-28）：本地修复主分支 CI 回归（`edge-tts` 缺失时单测不再收集失败），并补同源/CORS、每客户端限流、可选访问令牌与令牌输入界面，本地 Python 单测 52/52；详见 [`IMPROVEMENT_LOG_20261228.md`](IMPROVEMENT_LOG_20261228.md)。**改动尚未 push，远端 CI 未重跑，平台私有状态未代查。**
 
 ## 1. 表单可直接粘贴的内容
 
@@ -46,7 +48,7 @@
 | 演示脚本/抽帧核验 | https://github.com/yeii-jia/YL/blob/main/docs/DEMO_SCRIPT.md |
 | 幻灯片（HTML，本地打开） | `docs/slides/title.html`、`problem.html`、`system.html`、`outro.html` |
 
-上传文件（可选，≤6 个、单个 ≤10MB）：`docs/demo/echoway-walkthrough.mp4`（9.8MB）或 `docs/screenshots/` 中的 2–3 张截图。
+上传文件（可选，≤6 个、单个 ≤10MB）：平台「作品信息 → 上传文件」当前只接受 JPG / PNG / WebP / PDF，**mp4 录屏不能从该入口上传**；请使用检查点 3 的「成片 / 在线 Demo / 完整可玩版本链接」或「2–3 分钟完整录屏链接」（`video_url`）提供视频，并先用未登录浏览器确认无需登录即可播放。可再上传 2–3 张截图或导出 PDF 作为补充。
 
 ## 2. 三分钟路演提纲
 
@@ -82,7 +84,7 @@
 字号 90–140%（大屏 86–128%）、高对比模式、`aria-live`/`role=log` 字幕流与读屏播报、键盘（空格说话、Tab 焦点可见、Esc 关大屏）、全部语音/提示配文字、无麦克风时示例与上传替代；静态审计 6 视图 0 问题（对比度/可访问名/标题层级/触控尺寸/滚动，`A11Y_REPORT.md`）。尚未做真实听障用户测试（`USER_TEST.md` 为暂缓的方案与记录表）。
 
 **Q8：数据与验证是否真实？**
-全部实测并可复核：冒烟 48/48、错误路径 15/15、E2E 25/25、单测 39/39 + 前端 9/9、无障碍 6 视图 0 问题、离线/权限探针 PASS、录屏抽帧 OCR、Release 资产 SHA-256 与本地一致、Pages 移动端播放验证（`EVALUATION.md` §9.3）；12-27 新增固定 4 样本延迟基准（`tools/latency_breakdown.py`，原始 JSON 入库 `docs/benchmark/`）与两阶段浏览器探针。原始日志在 `_research/`（已 gitignore，不入库），报告在 `docs/`。
+12-27 及以前已实测并可复核：冒烟 48/48、错误路径 15/15、E2E 25/25、无障碍 6 视图 0 问题、离线/权限探针 PASS、录屏抽帧 OCR、Release 资产 SHA-256 与本地一致、Pages 移动端播放验证（`EVALUATION.md` §9.3）；12-27 新增固定 4 样本延迟基准（`tools/latency_breakdown.py`，原始 JSON 入库 `docs/benchmark/`）与两阶段浏览器探针。12-28 本地单测更新为 **52/52**（新增访问边界 12 项 + TTS 缺依赖 1 项）+ 前端 9/9，并做了 HTTP/Edge 令牌界面烟测；**全量 E2E / 冒烟 12-28 未重跑，远端 CI 待 push 后核对**。原始日志在 `_research/`（已 gitignore，不入库），报告在 `docs/`。
 
 **Q9：团队与真实提交节奏？**
 队伍「一路」5 人（叶佳宇队长，杨志翔、陈家泰、郭弘翔、慕容志羚），深圳信息职业技术大学；线上用 Agent Teams（lead / pipeline / frontend / qa）+ 人类成员验收。提交历史：12-16 的 13 次、12-17 的 8 次、12-20 官方模型接入、12-25 OpenDev 实测、12-27 体检整改（无倒签、无刷提交）；平台近期同步状态以队长查询为准。12-27 官方反馈后已在 `TEAM.md` 列出队员真实认领事项 A1–A6（含真实用户测试、走查、素材、无障碍复核），不把职责表当参与证明。
@@ -100,7 +102,10 @@
 - [ ] 若上传文件：≤6 个、单个 ≤10MB，文件名自解释
 - [ ] 真实用户测试若已进行：更新 `docs/USER_TEST.md` 并提交；否则保持「暂缓」表述
 - [ ] 12-27 整改后：平台粘贴 `PLATFORM_UPDATE_1227.md §2` 项目说明、上传新截图；检查 Pages 是否可访问（不可访问时给本地预览命令）；确认 `TEAM.md` 认领进度
+- [ ] 12-28 后：平台项目说明的技术栈统一写「Python / FastAPI / 原生 HTML+CSS+ES Modules」；**不要写 React Native 或 Monorepo**。展示页只是静态材料，真实应用需要 `python app.py` 本机运行；评审材料以 2–3 分钟完整录屏/本机复跑为准
+- [ ] 12-28 后：若引用测试数字，写最新可复核的「Python 单测 52/52、前端工具 9/9」；远端 CI 在 push 后重新核对，不把历史 39/39 或未跑结果写成当前状态
+- [ ] 12-28 后：用未登录浏览器逐个打开平台里的仓库 / 录屏 / 展示页链接；确认视频无需登录可播放。`mp4` 不要试图从「作品信息 → 上传文件」提交，那里只收 JPG / PNG / WebP / PDF
 
 ## 5. 相关文档
 
-[`README.md`](../README.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`ACCEPTANCE.md`](ACCEPTANCE.md) · [`EVALUATION.md`](EVALUATION.md) · [`FEASIBILITY.md`](FEASIBILITY.md) · [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) · [`TEAM.md`](TEAM.md) · [`USER_TEST.md`](USER_TEST.md) · [`A11Y_REPORT.md`](A11Y_REPORT.md) · [`DEGRADED_PROBES.md`](DEGRADED_PROBES.md) · [`PRODUCT.md`](PRODUCT.md) · [`PLATFORM_UPDATE_1227.md`](PLATFORM_UPDATE_1227.md)
+[`README.md`](../README.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`ACCEPTANCE.md`](ACCEPTANCE.md) · [`EVALUATION.md`](EVALUATION.md) · [`FEASIBILITY.md`](FEASIBILITY.md) · [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) · [`TEAM.md`](TEAM.md) · [`USER_TEST.md`](USER_TEST.md) · [`A11Y_REPORT.md`](A11Y_REPORT.md) · [`DEGRADED_PROBES.md`](DEGRADED_PROBES.md) · [`PRODUCT.md`](PRODUCT.md) · [`PLATFORM_UPDATE_1227.md`](PLATFORM_UPDATE_1227.md) · [`IMPROVEMENT_LOG_20261228.md`](IMPROVEMENT_LOG_20261228.md)

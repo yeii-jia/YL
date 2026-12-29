@@ -1,0 +1,20 @@
+# 改动记录 · Changelog
+
+本文件按日期记录对 EchoWay 的实质改动。更完整的「读到了什么 → 为什么改 → 怎么验证 → 还没做什么」见 [`docs/IMPROVEMENT_LOG_20261228.md`](docs/IMPROVEMENT_LOG_20261228.md)。
+
+## 2026-12-28
+
+### 修复
+- **修复主分支 CI 回归**：`server/tts.py` 不再在模块顶层硬导入 `edge_tts`；缺少该可选依赖时，模块可正常导入、`/api/health` 如实返回 `tts.ready=false`，真正合成返回可读的 `503 tts_unavailable`，且不做无意义的三次退避重试。新增回归测试。
+- **修正 TTS 健康口径**：`/api/health` 的 `tts.ready` 从固定 `true` 改为反映 `edge-tts` 是否可用。
+
+### 新增
+- **API 访问边界**：移除 `allow_origins=["*"]`；默认只允许同源（局域网用 IP 打开也算同源），支持 `ECHOWAY_ALLOWED_ORIGINS` 显式白名单；带非法 `Origin` 的 POST 直接 `403`，并保留合法跨站预检与响应头。
+- **每客户端令牌桶限流**：默认 `240/min`、突发 `60`，支持环境变量调整；超限返回 `429` 与 `Retry-After`。
+- **可选访问令牌**：`ECHOWAY_ACCESS_TOKEN` 启用后，除 `/api/health` 外的 API 需带令牌；页面顶部出现令牌输入框，令牌只存 `sessionStorage`；拍照翻译读取缓存音频也改为带令牌 `fetch` 后播放。
+- **测试与 CI**：新增 `tests/test_security.py`（12 项）与 1 项 TTS 缺依赖测试；CI 增加前端 ES Module 语法检查，更新过时的测试项数量标注。
+
+### 文档
+- 新增 [`docs/IMPROVEMENT_LOG_20261228.md`](docs/IMPROVEMENT_LOG_20261228.md)，记录仓库与选手平台的阅读结论、优先级、实施细节、验证结果和队长需在平台侧核对的口径。
+- 更新 README 的环境变量、验证数字与安全说明，补全 `.env.example`、`docs/API.md`。
+- 更新 `docs/CP3_SUBMISSION.md` 的提交前核对清单：纠正平台上传只收 JPG/PNG/WebP/PDF（不能直传 mp4），并补齐技术栈、视频链接可访问性与测试数字口径。

@@ -11,6 +11,13 @@
 ## 语言代码
 `yue` 粤语 / `zh` 普通话（中文） / `en` English。请求里的 `source` 可为 `auto|yue|zh|en`。
 
+## 访问控制与限流（v1 · 2026-12-28 新增）
+- **同源**：浏览器请求的 `Origin` 必须等于本服务来源，或命中 `ECHOWAY_ALLOWED_ORIGINS`（逗号分隔）。没有 `Origin` 的本地脚本与健康检查可调用；带非法 `Origin` 的请求直接 `403 origin_not_allowed`，并在业务处理前拦截。
+- **可选访问令牌**：设置 `ECHOWAY_ACCESS_TOKEN` 后，除 `GET /api/health` 外，所有 `/api/*` 需要 `X-EchoWay-Token: <token>` 或 `Authorization: Bearer <token>`。缺失返回 `401 auth_required`，错误返回 `401 invalid_token`。页面顶部会显示令牌输入框，令牌只保存到 `sessionStorage`。
+- **限流**：按直连客户端 IP 的令牌桶（不信任 `X-Forwarded-For`），默认 `240` 次/分钟、突发 `60`；超限返回 `429 rate_limited` 与 `Retry-After`，可用 `ECHOWAY_RATE_LIMIT_PER_MIN` / `ECHOWAY_RATE_LIMIT_BURST` 调整（`0` 关闭）。反向代理部署时请在代理层按真实用户 IP 另做限流。
+- 跨站预检 `OPTIONS` 只对合法来源返回 CORS 许可；允许的来源响应会带 `Access-Control-Allow-Origin`，并暴露 `X-TTS-Ms / X-TTS-Voice / X-TTS-Cached`。
+- 本地脚本示例：`curl -H "X-EchoWay-Token: $ECHOWAY_ACCESS_TOKEN" -H "Content-Type: application/json" -d '{"text":"hello","source":"en","targets":["zh"]}' http://127.0.0.1:8000/api/translate`（`/api/health` 本身保持公开）。
+
 ---
 
 ## GET `/api/health`
@@ -32,6 +39,7 @@
   },
   "tts": { "provider": "edge-tts", "ready": true },
   "ocr": { "engine": "rapidocr", "ready": true },
+  "auth": { "required": false, "ok": true },
   "voices": [
     { "id": "zh-HK-HiuGaaiNeural", "lang": "yue", "label": "粤语 · 晓佳（女声）" },
     { "id": "zh-HK-WanLungNeural", "lang": "yue", "label": "粤语 · 云龙（男声）" },
@@ -44,8 +52,9 @@
   "limits": { "max_audio_mb": 25, "max_image_mb": 12, "max_text_chars": 1000 }
 }
 ```
-`ready` 为 false 时仍可启动服务（端点会返回可读错误）。**音色列表以 serverside 为准**，前端不要写死（可内置同一份兜底）。
+`ready` 为 false 时仍可启动服务（端点会返回可读错误）。`tts.ready=false` 表示未安装 `edge-tts`，此时字幕与翻译仍可用、朗读返回 `503 tts_unavailable`。**音色列表以 serverside 为准**，前端不要写死（可内置同一份兜底）。
 `translate` 提供方由环境变量决定：默认 `auto`——配置了 `ECHOWAY_OPENDEV_API_KEY` 时 `provider="opendev"`（主）`fallback="mymemory"`；未配置时 `provider="mymemory"`；也可用 `ECHOWAY_TRANSLATE_PROVIDER=opendev|mymemory|local` 强制。`opendev` 块只暴露 `enabled/model/base_url/timeout_sec`，**不回显 Key**。
+`auth.required` 表示服务端是否启用访问令牌；`auth.ok` 表示本次 `/api/health` 请求携带的令牌是否有效。页面只在 `required=true` 且 `ok=false` 时显示令牌输入框。
 
 ---
 
@@ -124,19 +133,13 @@
   "translations": {
     "en": { "text": "Good morning everyone, welcome to today's class.", "ms": 2610, "provider": "opendev" }
   },
-  "tts": {
-    "lang": "en",
-    "voice": "en-US-AriaNeural",
-    "ms": 680,
-    "audio_url": "/api/audio/u_7f3a2c",
-    "text": "Good morning everyone, welcome to today's class."
-  },
+  "tts": null,
   "total_ms": 2960
 }
 ```
 - `tts` 可为 `null`（`my_lang` 为空/`off`，或 TTS 失败时 `tts: null`，并在顶层加 `"tts_error": "..."`，**不要让整个请求失败**）。
 - `translations` 若翻译失败：该目标的值可为 `{ "text": null, "error": "..." }`；`asr.text` 仍照常返回。**朗读文本优先用 `tts.text`**：源语与 `my_lang` 一致时读原文，否则读译文。
-- 音频保留在服务端内存缓存中供 `/api/audio/{id}` 读取（至少保留 15 分钟）。
+- 音频保留在服务端内存缓存中供 `/api/audio/{id}` 读取（至少保留 15 分钟）。前端实时同传当前用 `my_lang=off` 只取 ASR + 翻译（`tts: null`），随后单独调用 `POST /api/tts` 朗读；兼容调用方仍可传 `my_lang=yue|zh|en` 让本端点内联返回 TTS。
 
 `GET /api/audio/{id}` → `audio/mpeg` 字节；过期/不存在返回 404 JSON。
 

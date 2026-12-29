@@ -705,6 +705,40 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .tool-btn:active { transform: translateY(1px); }
 .tool-btn-danger:hover { color: #FFC9BD; background: rgba(255, 107, 74, .1); border-color: rgba(255, 107, 74, .36); }
 
+/* 可选访问令牌提示（仅在服务端开启令牌保护时出现） */
+.auth-banner {
+  flex: 0 0 auto;
+  display: flex; align-items: flex-start; gap: 12px;
+  margin: 12px 24px 0; padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 200, 87, .34);
+  background: linear-gradient(135deg, rgba(255, 200, 87, .12), rgba(255, 107, 74, .06));
+  animation: fadeUp .35s var(--ease) both;
+}
+.auth-banner .offline-icon {
+  background: rgba(255, 200, 87, .14);
+  border-color: rgba(255, 200, 87, .3);
+  color: #FFE2A6;
+}
+.auth-form { flex: 1 1 auto; min-width: 0; }
+.auth-form strong { display: block; font-size: 13.5px; letter-spacing: .02em; color: #FFF0D2; margin-bottom: 3px; }
+.auth-form p { font-size: 11.5px; line-height: 1.65; color: var(--ink-soft); }
+.auth-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.auth-row input {
+  flex: 1 1 220px; min-width: 0; max-width: 380px; height: 34px;
+  padding: 0 11px; border-radius: 9px;
+  border: 1px solid rgba(245, 239, 230, .18);
+  background: rgba(5, 9, 16, .62); color: var(--ink);
+  font-size: 12.5px;
+}
+.auth-row input::placeholder { color: var(--ink-mute); }
+.auth-row input:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+.auth-row .btn { height: 34px; padding: 0 12px; font-size: 12px; }
+@media (max-width: 720px) {
+  .auth-banner { margin: 10px 10px 0; padding: 11px; }
+  .auth-row input { flex-basis: 100%; max-width: none; }
+}
+
 /* 离线提示 */
 .offline-banner {
   flex: 0 0 auto;

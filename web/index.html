@@ -85,6 +85,20 @@
       </div>
     </header>
 
+    <!-- 可选访问令牌：仅当服务端设置 ECHOWAY_ACCESS_TOKEN 且浏览器尚未验证时显示 -->
+    <div class="auth-banner" id="auth-banner" role="alert" hidden>
+      <div class="offline-icon" aria-hidden="true"><svg class="ico"><use href="#i-lock"/></svg></div>
+      <form class="auth-form" id="auth-form" novalidate>
+        <strong>需要访问令牌</strong>
+        <p id="auth-error">此服务已启用访问令牌，请输入后继续；令牌只保存在本次浏览器会话。</p>
+        <div class="auth-row">
+          <label class="sr-only" for="auth-token">访问令牌</label>
+          <input id="auth-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="输入 ECHOWAY_ACCESS_TOKEN 的值" aria-describedby="auth-error"/>
+          <button type="submit" class="btn btn-primary">保存并验证</button>
+        </div>
+      </form>
+    </div>
+
     <main class="main" id="main" tabindex="-1">
       <!-- ======================= 实时同传 ======================= -->
       <section class="view view-live is-active" id="panel-live" role="tabpanel" aria-labelledby="tab-live" data-view="live">

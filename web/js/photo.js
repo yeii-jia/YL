@@ -1,7 +1,7 @@
 /* EchoWay · 拍照翻译：拖拽/选图/示例 → OCR 坐标框 + 逐行译文 + 朗读 */
 import { $, $$, normalizeLang, langName, langMeta, fmtSec, escapeHtml, announce } from './util.js';
 import { state } from './store.js';
-import { postImageTranslate, postTts, postTranslate, errorMessage, isOfflineError } from './api.js';
+import { postImageTranslate, postTts, postTranslate, fetchAudioBlob, errorMessage, isOfflineError } from './api.js';
 import { toast } from './ui.js';
 import { speaker } from './live.js';
 import { allVoices, checkHealth } from './engine.js';
@@ -740,7 +740,9 @@ async function readAll() {
     photo.readAllBusy = false;
     resetReadAllUI();
     try {
-      await speaker.playUrl(tts.audio_url, { id: 'photo:all' });
+      // audio_url 可能来自需要访问令牌的 /api/audio/{id}；用 fetch 携带令牌后再播放 Blob。
+      const blob = await fetchAudioBlob(tts.audio_url);
+      await speaker.playBlob(blob, { id: 'photo:all' });
     } catch (err) {
       toast(errorMessage(err, '朗读全部失败，请稍后重试。'), { kind: 'error', title: '朗读失败' });
       resetReadAllUI();

@@ -40,14 +40,13 @@ logging.basicConfig(
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import asr, audio_store, config, ocr, translate, tts
+from . import asr, audio_store, config, ocr, security, translate, tts
 
 log = logging.getLogger("echoway.app")
 
@@ -93,14 +92,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS 全开（本地演示：前端可能从 file:// 或其它端口访问）
+# 同源保护 / 可选访问令牌 / 每客户端限流（见 server/security.py 与 .env.example）
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-TTS-Ms", "X-TTS-Voice", "X-TTS-Cached"],
+    security.SecurityMiddleware,
+    access_token=config.ACCESS_TOKEN,
+    allowed_origins=config.ALLOWED_ORIGINS,
+    rate_limiter=security.RateLimiter(config.RATE_LIMIT_PER_MIN, config.RATE_LIMIT_BURST),
 )
 
 
@@ -254,7 +251,7 @@ def _join_tts_text(parts: list[str], lang: str) -> str:
 # GET /api/health —— 必须秒回：只读状态，不触发任何模型加载
 # ---------------------------------------------------------------------------
 @app.get("/api/health")
-async def api_health():
+async def api_health(request: Request):
     local = translate.local_status()
     order = translate.provider_order()
     return {
@@ -271,8 +268,12 @@ async def api_health():
             "opendev": translate.opendev_status(),
             "local": local,
         },
-        "tts": {"provider": "edge-tts", "ready": True, "cache": tts.cache_stats()},
+        "tts": {"provider": "edge-tts", "ready": tts.dependency_available(), "cache": tts.cache_stats()},
         "ocr": ocr.status(),
+        "auth": {
+            "required": bool(config.ACCESS_TOKEN),
+            "ok": security.token_matches(request.headers, config.ACCESS_TOKEN),
+        },
         "voices": config.VOICES,
         "limits": {
             "max_audio_mb": config.MAX_AUDIO_MB,

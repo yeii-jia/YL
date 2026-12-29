@@ -14,7 +14,10 @@ import threading
 import time
 from collections import OrderedDict
 
-import edge_tts
+try:
+    import edge_tts
+except ImportError:  # 轻量单测 / 只使用 ASR+翻译时可不装 edge-tts
+    edge_tts = None  # type: ignore[assignment]
 
 from . import config
 
@@ -96,6 +99,11 @@ async def _backoff_sleep(attempt: int) -> None:
     await asyncio.sleep(_backoff_seconds(attempt))
 
 
+def dependency_available() -> bool:
+    """edge-tts 是否已安装（未装时字幕与翻译仍可用，仅朗读不可用）。"""
+    return edge_tts is not None
+
+
 # 并发上限：同一事件循环内最多 4 路 edge-tts 同时合成（避免被对端限流）
 _semaphores: dict[int, asyncio.Semaphore] = {}
 
@@ -112,6 +120,12 @@ def _semaphore() -> asyncio.Semaphore:
 
 async def _synth_once(text: str, voice: str, rate: str) -> bytes:
     """单次 edge-tts 合成，返回 mp3 字节。"""
+    if edge_tts is None:
+        raise TTSError(
+            "未安装 edge-tts，朗读暂不可用；请运行 pip install -r requirements.txt 后重启服务",
+            code="tts_unavailable",
+            status=503,
+        )
     communicate = edge_tts.Communicate(text, voice, rate=rate)
     chunks: list[bytes] = []
     async for chunk in communicate.stream():
@@ -158,6 +172,8 @@ async def synthesize(text: str, lang: str | None = None, voice: str | None = Non
                         "voice": voice, "rate": rate, "text": text}
             except TTSError as e:  # 明确业务错误（如音频过短），可重试
                 last_err = e
+                if e.code == "tts_unavailable":
+                    break  # 缺少依赖时重试没有意义
             except asyncio.TimeoutError:
                 last_err = TTSError(f"语音合成超时（>{config.TTS_TIMEOUT_SEC}s）",
                                     code="tts_failed", status=504)
@@ -167,6 +183,9 @@ async def synthesize(text: str, lang: str | None = None, voice: str | None = Non
                 log.warning("TTS 第 %d/%d 次失败：%s: %s，准备重试", attempt, attempts,
                             type(last_err).__name__, last_err)
                 await _backoff_sleep(attempt)
+
+    if isinstance(last_err, TTSError) and last_err.code == "tts_unavailable":
+        raise last_err
 
     detail = f"{type(last_err).__name__}: {last_err}" if last_err else "未知错误"
     log.error("TTS 失败 voice=%s chars=%d：%s", voice, len(text), detail)

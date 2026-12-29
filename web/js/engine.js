@@ -1,7 +1,9 @@
 /* EchoWay · 本地引擎状态：/api/health 轮询、音色列表、离线横幅 */
 
 import { $, copyText, announce } from './util.js';
-import { fetchHealth, errorMessage } from './api.js';
+import {
+  fetchHealth, errorMessage, getAccessToken, setAccessToken,
+} from './api.js';
 import { state, saveSettings } from './store.js';
 import { toast } from './ui.js';
 
@@ -142,6 +144,20 @@ function setBanner(ready) {
   }
 }
 
+function setAuthBanner(auth) {
+  const banner = $('#auth-banner');
+  if (!banner) return;
+  const required = !!(auth && auth.required && !auth.ok);
+  banner.hidden = !required;
+  if (!required) return;
+  const err = $('#auth-error');
+  if (err) {
+    err.textContent = getAccessToken()
+      ? '访问令牌不正确或已失效，请重新输入。'
+      : '此服务已启用访问令牌，请输入后继续；令牌只保存在本次浏览器会话。';
+  }
+}
+
 function setOffline(prev, err) {
   lastError = err ? errorMessage(err, '连接失败') : '';
   state.engine = 'offline';
@@ -158,6 +174,7 @@ function setReady(health, prev) {
     state.voices = health.voices.filter((v) => v && v.id);
   }
   populateVoiceSelect(state.voice);
+  setAuthBanner(health && health.auth);
   // 服务已可达 ≠ Whisper 已就绪：区分「模型加载中 / 加载失败 / 就绪」，避免页面误报就绪
   const asr = health && health.asr ? health.asr : null;
   let phase = 'ready';
@@ -246,6 +263,36 @@ export function bindEngineUI() {
   if (pill) {
     pill.addEventListener('click', () => {
       checkHealth({ silent: false });
+    });
+  }
+  const authForm = $('#auth-form');
+  if (authForm) {
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = $('#auth-token');
+      const err = $('#auth-error');
+      const btn = authForm.querySelector('button[type="submit"]');
+      if (!setAccessToken(input ? input.value : '')) {
+        if (err) err.textContent = '请输入访问令牌。';
+        if (input) input.focus();
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = '验证中…'; }
+      try {
+        const health = await fetchHealth();
+        setReady(health, state.engine);
+        if (state.health && state.health.auth && state.health.auth.ok === true) {
+          if (input) input.value = '';
+          if (err) err.textContent = '';
+          announce('访问令牌已验证');
+        } else if (err) {
+          err.textContent = '访问令牌不正确或已失效，请重新输入。';
+        }
+      } catch {
+        if (err) err.textContent = '暂时无法验证，请确认本地服务正在运行。';
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '保存并验证'; }
+      }
     });
   }
   document.addEventListener('visibilitychange', () => {

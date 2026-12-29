@@ -12,6 +12,8 @@ import os
 import socket
 from pathlib import Path
 
+from .security import parse_allowed_origins
+
 # ---------------------------------------------------------------------------
 # 路径
 # ---------------------------------------------------------------------------
@@ -48,6 +50,13 @@ def _env_bool(name: str, default: bool) -> bool:
 HOST = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
 PORT = _env_int("PORT", 8000)
 LOG_LEVEL = os.environ.get("ECHOWAY_LOG_LEVEL", "INFO").upper()
+# 可选访问令牌：默认空（本机演示无需令牌）；设置后除 /api/health 外的 API 必须携带。
+ACCESS_TOKEN = os.environ.get("ECHOWAY_ACCESS_TOKEN", "").strip()
+# 额外允许的跨站来源（逗号分隔）；同源始终允许，无需配置。
+ALLOWED_ORIGINS = parse_allowed_origins(os.environ.get("ECHOWAY_ALLOWED_ORIGINS", ""))
+# 每客户端每分钟请求数 / 突发容量；0 表示关闭限流（不推荐）。
+RATE_LIMIT_PER_MIN = max(0, _env_int("ECHOWAY_RATE_LIMIT_PER_MIN", 240))
+RATE_LIMIT_BURST = max(1, _env_int("ECHOWAY_RATE_LIMIT_BURST", 60))
 
 # ---------------------------------------------------------------------------
 # 上限（与 docs/API.md 的 /api/health limits 一致）

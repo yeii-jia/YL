@@ -1,5 +1,37 @@
 /* EchoWay · 同源 API 客户端（/api/...），统一错误模型与离线识别 */
 
+const TOKEN_KEY = 'echoway.access_token.v1';
+let memoryToken = '';
+
+/** 访问令牌只存 sessionStorage（关闭标签页即失效），不写 localStorage。 */
+export function getAccessToken() {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || memoryToken || '';
+  } catch {
+    return memoryToken;
+  }
+}
+
+export function setAccessToken(token) {
+  memoryToken = String(token || '').trim();
+  try {
+    if (memoryToken) sessionStorage.setItem(TOKEN_KEY, memoryToken);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch { /* 隐私模式：退回内存保存 */ }
+  return memoryToken;
+}
+
+function withAuth(headers) {
+  const token = getAccessToken();
+  if (!token) return headers;
+  if (typeof Headers !== 'undefined' && headers instanceof Headers) {
+    const merged = new Headers(headers);
+    merged.set('X-EchoWay-Token', token);
+    return merged;
+  }
+  return { ...(headers || {}), 'X-EchoWay-Token': token };
+}
+
 export class ApiError extends Error {
   constructor(message, { status = 0, code = '', offline = false, body = null } = {}) {
     super(message);
@@ -38,7 +70,7 @@ function errorFromResponse(res, data) {
 async function requestJson(path, { method = 'GET', body, signal, headers } = {}) {
   let res;
   try {
-    res = await fetch(path, { method, body, signal, headers });
+    res = await fetch(path, { method, body, signal, headers: withAuth(headers) });
   } catch (err) {
     if (err && err.name === 'AbortError') throw err;
     throw networkError();
@@ -99,7 +131,7 @@ export async function postTts(payload, { signal } = {}) {
   try {
     res = await fetch('/api/tts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: withAuth({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
       signal,
     });
@@ -123,6 +155,27 @@ export async function postTts(payload, { signal } = {}) {
     cached: res.headers.get('X-TTS-Cached') === '1',
     voice: res.headers.get('X-TTS-Voice') || '',
   };
+}
+
+/** 读取需要访问令牌的缓存音频（/api/audio/{id}），返回 Blob；音频 URL 不能自带请求头。 */
+export async function fetchAudioBlob(path, { signal } = {}) {
+  let res;
+  try {
+    res = await fetch(path, { signal, headers: withAuth() });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw err;
+    throw networkError();
+  }
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch { /* 可能不是 JSON */ }
+    throw errorFromResponse(res, data);
+  }
+  const blob = await res.blob();
+  if (!blob || blob.size < 32) {
+    throw new ApiError('朗读音频为空，请稍后重试。', { status: 502, code: 'tts_empty' });
+  }
+  return blob;
 }
 
 /** 判断错误是否属于「本机引擎不可用」 */

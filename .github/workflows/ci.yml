@@ -21,7 +21,7 @@ jobs:
       - name: 安装轻量测试依赖（仅 requests；不装模型/OCR/浏览器依赖）
         run: python -m pip install --disable-pip-version-check requests
 
-      - name: Python 单元测试（配置 / 音频缓存 / 翻译逻辑，27 项）
+      - name: Python 单元测试（配置 / 缓存 / 翻译 / TTS 重试 / 访问边界，52 项）
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: 语法编译检查（app.py / server / tools / tests）
@@ -32,7 +32,12 @@ jobs:
         with:
           node-version: "20"
 
-      - name: 前端纯函数单元测试（web/js/util.js，8 项）
+      - name: 前端 ES Module 语法检查（api / engine / photo 等改动早暴露）
+        run: |
+          set -e
+          for f in web/js/*.js; do node --input-type=module --check < "$f"; done
+
+      - name: 前端纯函数单元测试（web/js/util.js，9 项）
         run: node tests/test_web_utils.mjs
 
       - name: 文档站内链接审计（README / docs 全部 .md 与 .html）

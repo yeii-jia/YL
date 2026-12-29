@@ -462,6 +462,21 @@ class TTSRetryTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, "tts_failed")
         self.assertIn("语音合成失败（edge-tts）", cm.exception.message)
 
+    def test_missing_edge_tts_is_readable_and_not_retried(self):
+        """未安装可选依赖时不应阻塞模块导入，也不该白等三次退避。"""
+        async def fake_sleep(_attempt):
+            raise AssertionError("缺少依赖时不应退避重试")
+
+        with mock.patch.object(tts, "edge_tts", None), \
+             mock.patch.object(tts, "_cache_get", return_value=None), \
+             mock.patch.object(tts, "_backoff_sleep", side_effect=fake_sleep):
+            self.assertFalse(tts.dependency_available())
+            with self.assertRaises(tts.TTSError) as cm:
+                asyncio.run(tts.synthesize("TTS 缺少依赖单测文本", lang="zh"))
+        self.assertEqual(cm.exception.code, "tts_unavailable")
+        self.assertEqual(cm.exception.status, 503)
+        self.assertIn("pip install -r requirements.txt", cm.exception.message)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
