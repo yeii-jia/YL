@@ -1,11 +1,13 @@
 # 一路同声 · EchoWay
 
-> **粤 · 普 · 英 实时同传与无障碍字幕助手**  
+> **课堂实时字幕与双语笔记 · 粤 / 普 / 英**（Python FastAPI + 原生 JS，本地单机运行；拍照翻译为实验功能）  
 > NexusHK 2027 · 赛道四 Voice & Multimodal（语音与多模态）· 队伍「一路」
 
-在港校课堂、黑客松现场、茶餐厅和诊所里，**粤语、普通话、英语常常在同一句话里切换**。内地来港同学听不懂粤语授课，国际交换生跟不上中英夹杂，听障同学没有实时字幕，旅客看不懂菜单和告示。
+首发场景是**课堂**：粤语、普通话、英语常常在同一节课里切换，内地来港同学听不懂粤语授课，国际交换生跟不上中英夹杂，听障同学没有实时字幕。付费方定位为培训机构/课程主办方（待试点验证），无障碍显示是基础要求，拍照翻译降为实验功能。
 
 **一路同声 EchoWay** 把"听、看、说"合成一个闭环：现场说出的话，**本机**识别后变成另一种语言的双语字幕，并用粤语 / 普通话 / English 神经语音读给你听；看不懂的菜单、告示、幻灯片，拍下来，**本机** OCR 后逐行翻译并朗读。它为大屏投屏与读屏软件而设计，也把每阶段的真实延迟显示在界面上。
+
+> **v0.2 课堂版收口**：首屏只留语言选择、开始聆听与字幕区，朗读设置与延迟详情折叠；示例数据与程序分离，正式版默认不带示例（验收/演示时设 `ECHOWAY_EXAMPLES=1`）；CORS 默认仅本机来源，可选访问令牌 `ECHOWAY_ACCESS_TOKEN`（局域网/机构部署必须设置）与限流；ASR 默认贪心解码（`ECHOWAY_ASR_BEAM_SIZE=1`）降延迟。商用验收底线与已知限制见 `docs/COMMERCIAL.md`。真实用户试点尚未进行，未过延迟与试点底线前只称试点版。
 
 > 不是"上传整段录音等云端返回"：语音识别在本机完成（音频不离开设备），字幕边听边出，朗读与翻译并行；拍照翻译走同一套翻译与朗读管线。
 
@@ -73,9 +75,9 @@ python app.py
 | `ECHOWAY_ASR_MODEL` | `small` | `base`（更快、质量差）/ `small` / `medium`；模型缓存在 `~/.cache/huggingface`，**仓库内不含权重** |
 | `ECHOWAY_ASR_DEVICE` / `ECHOWAY_ASR_COMPUTE` | `cpu` / `int8` | 有 GPU 时可改 `cuda` / `float16`（未做基准） |
 | `ECHOWAY_LOCAL_MT=1` | 关 | 启用本地 Marian 翻译回退（仅 `zh→en` 有本机缓存模型；另需 `pip install -r requirements-local-mt.txt`，**默认关闭**，见 `docs/EVALUATION.md §4.3`） |
-| `ECHOWAY_OPENDEV_API_KEY` | 空 | 可选：赛事官方 OpenDev 额度 Key（在 `credits.next-router.org` 创建）；**设置后翻译默认走官方大模型**，不设/失败自动回退 MyMemory。只放服务端环境变量或 `.env`（已 gitignore），**不要写进前端或提交到仓库**；示例见 `.env.example` |
-| `ECHOWAY_OPENDEV_MODEL` / `ECHOWAY_OPENDEV_BASE_URL` | `deepseek-v4-flash` / `https://api.openai-next.com/v1` | 官方 OpenAI 兼容端点与模型；换模型只改环境变量（候选与实测见 `docs/EVALUATION.md §12`） |
-| `ECHOWAY_TRANSLATE_PROVIDER` | `auto` | `auto`（有 OpenDev Key → `opendev` 主、`mymemory` 回退；无 Key → `mymemory`）/ `opendev` / `mymemory` / `local` |
+| `ECHOWAY_AI_API_KEY` | 空 | 可选：AI API Key（OpenAI 兼容，正式部署填自己的；旧名 `ECHOWAY_OPENDEV_API_KEY` 兼容）；**设置后翻译优先走 AI、失败回退 MyMemory，朗读优先走 AI 合成、失败回退 edge-tts**。只放服务端环境变量或 `.env`（已 gitignore），**不要写进前端或提交到仓库**；示例见 `.env.example` |
+| `ECHOWAY_AI_MODEL` / `ECHOWAY_AI_BASE_URL` / `ECHOWAY_AI_TTS_MODEL` | `gpt-6.3-astra` / `https://api.openai-next.com/v1` / `tts-1` | OpenAI 兼容端点、翻译模型与朗读模型；换模型只改环境变量（旧名 `ECHOWAY_OPENDEV_*` 兼容） |
+| `ECHOWAY_TRANSLATE_PROVIDER` | `auto` | `auto`（有 AI Key → AI 主、`mymemory` 回退；无 Key → `mymemory`）/ `ai`（同 `opendev`）/ `mymemory` / `local` |
 | `HF_ENDPOINT` | 自动 | Hugging Face 镜像；不设置时启动脚本探测 `huggingface.co` 不可达则用 `https://hf-mirror.com` |
 
 ### 体验路径（约 2 分钟）

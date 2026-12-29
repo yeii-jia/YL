@@ -108,24 +108,24 @@ function setPill(phase) {
   pill.classList.toggle('is-ready', ready);
   pill.classList.toggle('is-offline', offline);
   const aria = {
-    ready: '本地引擎就绪，点击重新检测',
-    offline: '本地引擎未连接，点击重新检测',
-    loading: '本地引擎正在加载语音模型，点击重新检测',
-    error: '本地引擎语音模型加载失败，点击重新检测',
-  }[phase] || '本地引擎未连接，点击重新检测';
+    ready: '可用，点击重新检测',
+    offline: '未连接，点击重新检测',
+    loading: '准备中，点击重新检测',
+    error: '暂不可用，点击重新检测',
+  }[phase] || '未连接，点击重新检测';
   pill.setAttribute('aria-label', aria);
   const text = {
-    ready: '本地引擎 · 就绪',
-    offline: '本地引擎 · 未连接',
-    loading: '本地引擎 · 模型加载中…',
-    error: '本地引擎 · 模型异常',
-  }[phase] || '本地引擎 · 未连接';
+    ready: '可用',
+    offline: '未连接',
+    loading: '准备中…',
+    error: '暂不可用',
+  }[phase] || '未连接';
   if (label) label.textContent = text;
   pill.title = phase === 'loading'
-    ? '语音模型正在加载；首次启动会先下载约 460MB（可能数分钟到十几分钟），就绪后自动可用。点击重新检测'
+    ? '准备中，稍候即可使用。点击重新检测'
     : phase === 'error'
-      ? 'Whisper 语音模型加载失败；请查看终端日志并按 README 排障。点击重新检测'
-      : '点击重新检测本地引擎';
+      ? '暂不可用，请稍后重试。点击重新检测'
+      : '点击重新检测';
 }
 
 function setBanner(ready) {
@@ -137,7 +137,7 @@ function setBanner(ready) {
     const p = banner.querySelector('.offline-copy > p');
     if (p) {
       const errText = lastError ? `（${lastError}）` : '';
-      p.textContent = `本地引擎未启动${errText}。请在项目目录打开终端运行下面的命令，随后点击「重新检测」；本页会自动重连，无需刷新。`;
+      p.textContent = '请稍后再点「重新检测」。仍无法使用时，联系管理员处理。';
     }
   }
 }
@@ -168,12 +168,12 @@ function setReady(health, prev) {
   setPill(phase);
   setBanner(true);
   if (phase === 'loading' && was !== 'loading') {
-    toast('正在加载语音模型：首次启动会先下载约 460MB（可能数分钟到十几分钟）。就绪后可开始同传；期间「拍照翻译」与朗读可正常使用。', { kind: 'info', title: '模型加载中', duration: 6000 });
+    toast('准备中，稍候即可开始；期间可先用「拍照翻译」。', { kind: 'info', title: '准备中', duration: 6000 });
   } else if (phase === 'ready' && (was === 'loading' || was === 'error')) {
-    toast('语音模型已就绪，可以开始同传了。', { kind: 'success', title: '模型就绪', duration: 3000 });
-    announce('语音模型已就绪');
+    toast('可以开始了。', { kind: 'success', title: '已就绪', duration: 3000 });
+    announce('已就绪');
   } else if (phase === 'error' && was !== 'error') {
-    toast(`语音模型加载失败：${(asr && asr.error) || '未知错误'}。请查看终端日志并按 README 排障。`, { kind: 'error', title: '模型加载失败', duration: 6000 });
+    toast('暂不可用，请稍后重试。', { kind: 'error', title: '暂不可用', duration: 6000 });
   }
   saveSettings();
   emitChange(prev);
@@ -195,7 +195,7 @@ export async function checkHealth({ silent = false } = {}) {
     return 'ready';
   } catch (err) {
     setOffline(prev, err);
-    if (!silent && prev === 'loading') toast('已切换到离线态：本地引擎尚未启动。', { kind: 'info', duration: 2400 });
+    if (!silent && prev === 'loading') toast('未连接，请稍后重试。', { kind: 'info', duration: 2400 });
     return 'offline';
   } finally {
     inFlight = false;
@@ -229,17 +229,6 @@ export function bindEngineUI() {
       retry.classList.add('is-busy');
       await checkHealth({ silent: false });
       retry.classList.remove('is-busy');
-    });
-  }
-  const copyBtn = $('#offline-copy');
-  if (copyBtn) {
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await copyText('python app.py');
-        toast('已复制启动命令：python app.py', { kind: 'success', duration: 2000 });
-      } catch {
-        toast('复制失败，请手动输入命令：python app.py', { kind: 'error' });
-      }
     });
   }
   const pill = $('#engine-status');

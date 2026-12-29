@@ -11,7 +11,8 @@
   POST /api/image/translate
   GET  /                 -> web/index.html（web/ 可能为空，容错）
   GET  /assets/...       -> web/ 下静态文件
-  GET  /samples/...      -> 仓库 samples/
+  GET  /api/examples     -> 示例清单（仅 ECHOWAY_EXAMPLES=1 时有内容）
+  GET  /samples/...      -> 示例包（仅 ECHOWAY_EXAMPLES=1 时挂载）
 """
 from __future__ import annotations
 
@@ -93,15 +94,51 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS 全开（本地演示：前端可能从 file:// 或其它端口访问）
+# CORS 收口：默认仅本机来源（ECHOWAY_CORS_ORIGINS 可扩），禁止通配。
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=config.CORS_ORIGINS,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-EchoWay-Token"],
     expose_headers=["X-TTS-Ms", "X-TTS-Voice", "X-TTS-Cached"],
 )
+
+# ---------------------------------------------------------------------------
+# 访问令牌 + 限流 + 安全响应头（/api/*；health 豁免以便探活）
+# ---------------------------------------------------------------------------
+import collections as _collections
+import hmac as _hmac
+
+_rate_buckets: dict[str, _collections.deque] = {}
+
+
+@app.middleware("http")
+async def _guard(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/") and path != "/api/health":
+        if config.ACCESS_TOKEN:
+            supplied = (request.headers.get("x-echoway-token", "")
+                        or request.headers.get("authorization", "").removeprefix("Bearer ").strip())
+            if not _hmac.compare_digest(supplied, config.ACCESS_TOKEN):
+                return _error_response(401, "unauthorized", "缺少或错误的访问令牌")
+        limit = config.RATE_LIMIT_PER_MIN
+        if limit > 0:
+            ip = request.client.host if request.client else "unknown"
+            now = time.monotonic()
+            bucket = _rate_buckets.setdefault(ip, _collections.deque())
+            while bucket and bucket[0] < now - 60:
+                bucket.popleft()
+            if len(bucket) >= limit:
+                resp = _error_response(429, "rate_limited", "请求过于频繁，请稍后再试")
+                resp.headers["Retry-After"] = "30"
+                return resp
+            bucket.append(now)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -262,16 +299,12 @@ async def api_health():
         "name": config.NAME,
         "version": config.VERSION,
         "asr": asr.status(),
-        "translate": {
-            "provider": order[0] if order else "mymemory",
-            "fallback": order[1] if len(order) > 1 else None,
-            "ready": True,
-            "provider_order": order,
+        "translate": {**translate.status(),
             "mymemory_email": bool(config.MYMEMORY_EMAIL),
             "opendev": translate.opendev_status(),
             "local": local,
         },
-        "tts": {"provider": "edge-tts", "ready": True, "cache": tts.cache_stats()},
+        "tts": tts.status(),
         "ocr": ocr.status(),
         "voices": config.VOICES,
         "limits": {
@@ -280,6 +313,8 @@ async def api_health():
             "max_text_chars": config.MAX_TEXT_CHARS,
         },
         "audio_cache": audio_store.store.stats(),
+        "examples_enabled": config.EXAMPLES_ENABLED,
+        "auth_required": bool(config.ACCESS_TOKEN),
     }
 
 
@@ -674,6 +709,30 @@ async def api_image_translate(
 
 
 # ---------------------------------------------------------------------------
+# GET /api/examples —— 示例清单（示例数据与程序分离；正式版默认关闭）
+# ---------------------------------------------------------------------------
+_EXAMPLE_MANIFEST = {
+    "audio": [
+        {"key": "yue", "label": "粤语课堂", "source": "yue", "url": "/samples/lecture_yue.mp3", "filename": "lecture_yue.mp3", "meta": "粤→英"},
+        {"key": "zh", "label": "普通话课堂", "source": "zh", "url": "/samples/lecture_zh.mp3", "filename": "lecture_zh.mp3", "meta": "普→英"},
+        {"key": "en", "label": "English lecture", "source": "en", "url": "/samples/lecture_en.mp3", "filename": "lecture_en.mp3", "meta": "EN→中"},
+        {"key": "mixed", "label": "中英混说", "source": "auto", "url": "/samples/lecture_mixed.mp3", "filename": "lecture_mixed.mp3", "meta": "粤+术语 · 自动"},
+    ],
+    "photo": [
+        {"key": "menu", "label": "茶餐厅菜单", "url": "/samples/menu_zh.png", "filename": "menu_zh.png", "meta": "中文 → English"},
+        {"key": "notice", "label": "English notice", "url": "/samples/notice_en.png", "filename": "notice_en.png", "meta": "English → 中文"},
+    ],
+}
+
+
+@app.get("/api/examples")
+async def api_examples():
+    if not config.EXAMPLES_ENABLED:
+        return {"enabled": False, "audio": [], "photo": []}
+    return {"enabled": True, **_EXAMPLE_MANIFEST}
+
+
+# ---------------------------------------------------------------------------
 # /api/* 兜底：方法不允许 → 405 JSON；路径不存在 → 404 JSON。
 # 说明：根路径挂载了 StaticFiles("/")，它会对任意路径"完整匹配"，
 # 若不先注册该兜底路由，GET /api/asr 之类会落进静态目录返回 404 而非 405。
@@ -716,7 +775,7 @@ padding:2px 6px;border-radius:6px}a{color:#8e261a}li{margin:6px 0}small{color:#8
 <p>前端静态目录 <code>web/</code> 尚未就绪（缺少 <code>index.html</code>）。请稍后刷新，或直接访问 API：</p>
 <ul><li><a href="/api/health">/api/health</a> — 服务与模型状态</li>
 <li><a href="/docs">/docs</a> — OpenAPI 交互文档</li>
-<li><a href="/samples/">/samples/</a> — 示例音频与图片</li></ul>
+</ul>
 <p><small>EchoWay v__VERSION__ · 本机 ASR / 翻译 / TTS / OCR</small></p></div></body></html>
 """
 
@@ -730,8 +789,8 @@ async def index():
     return HTMLResponse(_PLACEHOLDER_HTML.replace("__VERSION__", config.VERSION), status_code=200)
 
 
-# /samples/... -> 仓库 samples/（示例音频/图片，供前端示例按钮与演示）
-if config.SAMPLES_DIR.is_dir():
+# /samples/... -> 示例包（仅显式开启示例时挂载，正式版不带写死演示）
+if config.EXAMPLES_ENABLED and config.SAMPLES_DIR.is_dir():
     app.mount("/samples", StaticFiles(directory=str(config.SAMPLES_DIR)), name="samples")
 
 # 根挂载兜底：/assets/...、/styles.css、/js/app.js 等全部映射到 web/（html=True 时 / 也可回退 index.html）

@@ -12,6 +12,7 @@ const util = await import('data:text/javascript;base64,' + Buffer.from(src, 'utf
 const {
   LANG_META, normalizeLang, langMeta, langName, pad2, fmtSec, clamp,
   escapeHtml, rateParam, rateText, uid, pickText, readPlan,
+  browserVoiceLangTag, pickBrowserVoice,
 } = util;
 
 let passed = 0;
@@ -162,6 +163,27 @@ check('pickText / readPlan 朗读文本选择（与后端同族读原文 / 跨�
   );
   assert.deepEqual(readPlan({ lang: 'zh', text: '你好', translations: {} }, 'fr'), { text: '你好', target: 'zh', source: true });
   assert.equal(readPlan(null, 'en'), null);
+});
+
+check('pickBrowserVoice 浏览器朗读按语言挑语音包，无包返回 null', () => {
+  const voices = [
+    { name: 'Microsoft Tracy', lang: 'zh-HK' },
+    { name: 'Microsoft Xiaoxiao', lang: 'zh-CN' },
+    { name: 'Google US English', lang: 'en-US' },
+    { name: 'Google UK English Female', lang: 'en-GB' },
+  ];
+  assert.equal(pickBrowserVoice(voices, 'yue').lang, 'zh-HK');
+  assert.equal(pickBrowserVoice(voices, 'zh').lang, 'zh-CN'); // 不拿粤语包读普通话
+  assert.equal(pickBrowserVoice(voices, 'en').lang, 'en-US');
+  assert.equal(pickBrowserVoice([{ name: 'Sin-ji', lang: 'yue-Hant-HK' }], 'yue').name, 'Sin-ji');
+  assert.equal(pickBrowserVoice([{ name: 'Mei-Jia', lang: 'zh-TW' }], 'zh').lang, 'zh-TW');
+  assert.equal(pickBrowserVoice(voices, 'yue') === pickBrowserVoice(voices, 'zh'), false);
+  assert.equal(pickBrowserVoice([{ name: 'English only', lang: 'en-US' }], 'yue'), null);
+  assert.equal(pickBrowserVoice([], 'zh'), null);
+  assert.equal(pickBrowserVoice(null, 'en'), null);
+  assert.equal(browserVoiceLangTag('yue'), 'yue-Hant-HK');
+  assert.equal(browserVoiceLangTag('zh'), 'zh-CN');
+  assert.equal(browserVoiceLangTag('en'), 'en-US');
 });
 
 console.log(`\n== 结果：${passed} 通过，${failures.length} 失败 ==`);

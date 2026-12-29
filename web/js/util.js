@@ -53,6 +53,47 @@ export function readPlan(cap, myLang) {
   return zh ? { text: zh, target: 'zh' } : null;
 }
 
+/** 浏览器朗读用的语言标签（粤语用香港粤语包，普通话用大陆包） */
+export function browserVoiceLangTag(lang) {
+  const l = normalizeLang(lang) || 'zh';
+  return { yue: 'yue-Hant-HK', zh: 'zh-CN', en: 'en-US' }[l];
+}
+
+/**
+ * 从浏览器语音包里挑对应语言的一个；没有返回 null（不拿错语言硬读）。
+ * 粤语认 yue / zh-HK，普通话认 zh-CN / cmn 等（避开 zh-HK 粤语包），English 认 en。
+ */
+export function pickBrowserVoice(voices, lang) {
+  const l = normalizeLang(lang) || 'zh';
+  const list = Array.isArray(voices) ? voices.filter((v) => v && (v.lang || v.name)) : [];
+  const tag = (v) => String(v.lang || '').replace(/_/g, '-').toLowerCase();
+  const name = (v) => String(v.name || '').toLowerCase();
+  const tiers = {
+    yue: [
+      (v) => tag(v).startsWith('yue'),
+      (v) => tag(v).startsWith('zh-hk'),
+      (v) => name(v).includes('cantonese') || name(v).includes('粤'),
+    ],
+    zh: [
+      (v) => tag(v).startsWith('zh-cn') || tag(v).startsWith('cmn-hans-cn'),
+      (v) => tag(v).startsWith('zh-hans') || tag(v).startsWith('cmn'),
+      (v) => tag(v).startsWith('zh-tw') || tag(v).startsWith('zh-hant'),
+      (v) => tag(v).startsWith('zh') && !tag(v).startsWith('zh-hk'),
+      (v) => name(v).includes('mandarin') || name(v).includes('普通话'),
+    ],
+    en: [
+      (v) => tag(v).startsWith('en-us'),
+      (v) => tag(v).startsWith('en-gb'),
+      (v) => tag(v).startsWith('en'),
+    ],
+  }[l];
+  for (const match of tiers) {
+    const hits = list.filter(match);
+    if (hits.length) return hits.find((v) => v.default) || hits.find((v) => v.localService) || hits[0];
+  }
+  return null;
+}
+
 export const pad2 = (n) => String(n).padStart(2, '0');
 
 export function fmtClock(ts) {

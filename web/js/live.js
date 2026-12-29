@@ -10,7 +10,9 @@ import {
 import { postUtterance, postTts, postTranslate, errorMessage, isOfflineError } from './api.js';
 import { toast } from './ui.js';
 import { Speaker, MicEngine } from './audio.js';
+import { speakWithFallback, browserFallbackReady } from './speak.js';
 import { populateVoiceSelect, checkHealth, allVoices, asrBusy } from './engine.js';
+import { loadExamples } from './examples.js';
 
 export const speaker = new Speaker();
 
@@ -21,12 +23,7 @@ const mic = new MicEngine({
   onError: (e) => handleMicError(e),
 });
 
-const SAMPLES = {
-  yue: { label: '粤语课堂', source: 'yue', url: '/samples/lecture_yue.mp3', filename: 'lecture_yue.mp3' },
-  zh: { label: '普通话课堂', source: 'zh', url: '/samples/lecture_zh.mp3', filename: 'lecture_zh.mp3' },
-  en: { label: 'English lecture', source: 'en', url: '/samples/lecture_en.mp3', filename: 'lecture_en.mp3' },
-  mixed: { label: '中英混说', source: 'auto', url: '/samples/lecture_mixed.mp3', filename: 'lecture_mixed.mp3' },
-};
+let SAMPLES = {}; // 由可选示例包清单填充，正式版为空
 const SOURCE_LABEL = { auto: '自动检测', yue: '粤语', zh: '普通话', en: 'English' };
 const LANG_CLASS = { yue: 'yue', zh: 'zh', en: 'en' };
 const BARS = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
@@ -153,31 +150,12 @@ function ttsStateOf(cap) {
   return 'none';
 }
 function footHtml(cap) {
-  const t = cap.timing || {};
-  const mtTxt = t.mtCache ? '缓存' : fmtSec(t.mt);
-  // 12-27 字幕先行：字幕上屏 = ASR + 翻译；TTS 后置，完成后再补 TTS 与端到端
-  const parts = [
-    `<span>ASR ${fmtSec(t.asr)}</span>`,
-    `<span title="${t.mtCache ? '翻译命中缓存，无需重新翻译' : '机器翻译耗时'}">MT ${mtTxt}</span>`,
-    `<span title="字幕上屏耗时（识别 + 翻译，不含朗读；朗读后置合成）">字幕 ${fmtSec(t.caption)}</span>`,
-  ];
   let extra = '';
-  if (cap.ttsPending) {
-    extra += `<span class="cap-state" data-tts="pending" title="字幕已上屏，语音正在后台合成；完成后自动朗读"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>TTS 合成中</span>`;
-  } else if (cap.tts) {
-    const ttsTxt = t.ttsCache ? '缓存' : fmtSec(t.tts);
-    parts.push(`<span title="${t.ttsCache ? '语音合成命中缓存' : '语音合成耗时（后置，不阻塞字幕）'}">TTS ${ttsTxt}</span>`);
-    parts.push(`<span class="cap-total">端到端 ${fmtSec(t.total)}</span>`);
-  } else if (cap.ttsError) {
-    const why = cap.ttsError ? `（${cap.ttsError}）` : '';
-    extra += `<span class="cap-state warn" data-tts="error" title="TTS 合成失败${escapeHtml(why)}，字幕不受影响"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>TTS 不可用</span>`;
-  } else {
-    extra += `<span class="cap-state warn" data-tts="none" title="这句没有可朗读的文本（或页面刷新时朗读尚未完成）"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>无朗读音频</span>`;
-  }
-  if (cap.playErr) {
-    extra += `<span class="cap-state warn" title="${escapeHtml(cap.playErr)}"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>朗读播放失败</span>`;
-  }
-  return `<div class="cap-foot">${parts.join('<i>·</i>')}${extra}</div>`;
+  if (cap.ttsPending) extra = '<span class="cap-state">朗读准备中</span>';
+  else if (cap.ttsError) extra = '<span class="cap-state warn">朗读暂不可用</span>';
+  else if (!cap.tts) extra = '<span class="cap-state warn">无朗读</span>';
+  if (cap.playErr) extra += '<span class="cap-state warn">朗读播放失败</span>';
+  return extra ? `<div class="cap-foot">${extra}</div>` : '';
 }
 function capHtml(cap, { latest = false, animate = true } = {}) {
   const lang = normalizeLang(cap.lang) || 'zh';
@@ -379,6 +357,7 @@ function updateMicUI() {
   const pressed = state.mode === 'ptt' ? (pttHeld || rec) : micAuto;
   btn.setAttribute('aria-pressed', pressed ? 'true' : 'false');
   btn.setAttribute('aria-label', state.mode === 'ptt' ? (pttHeld || rec ? '松开结束说话' : '按住说话') : (micAuto ? '停止聆听' : '开始聆听'));
+  const ml = $('#mic-label'); if (ml) ml.textContent = state.mode === 'ptt' ? (pttHeld || rec ? '松开结束' : '按住说话') : (micAuto ? '停止聆听' : '开始聆听');
   updateTalkHint();
 }
 function applyListenUI() {
@@ -423,9 +402,9 @@ function updateBsTtsState() {
   if (!state.speak) text = '朗读已关闭';
   else if (state.speakPaused) text = '朗读已暂停';
   else if (playing) text = '正在朗读';
-  else if (cap && cap.ttsPending) text = '朗读合成中…';
-  else if (cap && cap.ttsError) text = 'TTS 不可用';
-  else if (cap && !cap.tts) text = '无朗读音频';
+  else if (cap && cap.ttsPending) text = '朗读准备中…';
+  else if (cap && cap.ttsError) text = '朗读暂不可用';
+  else if (cap && !cap.tts) text = '无朗读';
   else text = cap ? '待朗读' : '';
   el.textContent = text;
 }
@@ -459,7 +438,7 @@ function updatePlaybackUI() {
 function enqueueJob(job) {
   if (!job || !job.kind) return;
   if (asrBusy()) {
-    toast('语音模型还在加载中（首次启动会先下载约 460MB，可能数分钟到十几分钟），稍候再试；期间可先用「拍照翻译」与朗读。', { kind: 'info', title: '模型加载中', duration: 4200 });
+    toast('准备中，稍候再试；期间可先用「拍照翻译」。', { kind: 'info', title: '准备中', duration: 4200 });
     return;
   }
   job.epoch = sessionEpoch;
@@ -479,7 +458,7 @@ function syncBusy() {
   }
   const upBusy = (currentJob && currentJob.kind === 'upload') || queue.some((j) => j.kind === 'upload');
   const ul = $('#upload-label');
-  if (ul) ul.textContent = upBusy ? '正在处理上传音频…' : '上传本地音频';
+  if (ul) ul.textContent = upBusy ? '正在处理…' : '上传音频';
 }
 async function pump() {
   if (pumping) return;
@@ -525,12 +504,12 @@ async function runJob(job) {
     try {
       res = await fetch(job.fetchUrl, { cache: 'no-store' });
     } catch {
-      const err = new Error('示例音频载入失败，请确认 samples/ 目录已生成示例文件，或改用上传音频 / 麦克风。');
+      const err = new Error('示例音频载入失败，请改用上传音频或麦克风。');
       err.code = 'sample_fetch';
       throw err;
     }
     if (!res.ok) {
-      const err = new Error(`示例音频不可用（HTTP ${res.status}），请确认 samples/ 目录已生成示例文件。`);
+      const err = new Error(`示例音频不可用（HTTP ${res.status}）。`);
       err.code = 'sample_fetch';
       err.status = res.status;
       throw err;
@@ -552,13 +531,13 @@ async function runJob(job) {
 }
 
 const MIC_TITLES = {
-  mic_denied: ['麦克风权限被拒绝', '浏览器没有允许本页使用麦克风。请点击地址栏左侧的站点图标，把「麦克风」改为「允许」后再试；也可以直接用示例或上传音频体验完整流程。'],
-  mic_missing: ['没有检测到麦克风', '请连接麦克风设备后重试；也可以直接用示例或上传音频体验完整流程。'],
+  mic_denied: ['麦克风权限被拒绝', '浏览器没有允许本页使用麦克风。请点击地址栏左侧的站点图标，把「麦克风」改为「允许」后再试；也可以上传音频体验完整流程。'],
+  mic_missing: ['没有检测到麦克风', '请连接麦克风设备后重试；也可以上传音频体验完整流程。'],
   mic_busy: ['麦克风被其他程序占用', '请先关闭正在使用麦克风的程序（如会议软件），然后重试。'],
-  mic_unsupported: ['当前浏览器不支持录音', '请使用最新版 Chrome / Edge 打开本页；也可以直接用示例或上传音频体验完整流程。'],
-  rec_unsupported: ['当前浏览器不支持录音', '请使用最新版 Chrome / Edge 打开本页；也可以直接用示例或上传音频体验完整流程。'],
-  rec_error: ['录音出错了', '录音过程出现异常，请重试；也可以直接用示例或上传音频体验完整流程。'],
-  mic_error: ['无法打开麦克风', '麦克风暂时不可用，请稍后重试；也可以直接用示例或上传音频体验完整流程。'],
+  mic_unsupported: ['当前浏览器不支持录音', '请使用最新版 Chrome / Edge 打开本页；也可以上传音频体验完整流程。'],
+  rec_unsupported: ['当前浏览器不支持录音', '请使用最新版 Chrome / Edge 打开本页；也可以上传音频体验完整流程。'],
+  rec_error: ['录音出错了', '录音过程出现异常，请重试；也可以上传音频体验完整流程。'],
+  mic_error: ['无法打开麦克风', '麦克风暂时不可用，请稍后重试；也可以上传音频体验完整流程。'],
 };
 function handleMicError(err) {
   if (err && err.notice) {
@@ -573,7 +552,7 @@ function handleMicError(err) {
   const [title, fallback] = MIC_TITLES[code] || MIC_TITLES.mic_error;
   const msg = (code && MIC_TITLES[code]) ? fallback : (err && err.message ? err.message : fallback);
   pendingError = { kind: 'mic', title, short: title, message: msg, showExamples: true, retry: null, retryMic: true };
-  toast(`${title}。可直接用示例或上传音频体验。`, { kind: 'error', title, duration: 4200 });
+  toast(`${title}。可改用上传音频体验。`, { kind: 'error', title, duration: 4200 });
   announce(`麦克风不可用：${title}`);
   refresh();
 }
@@ -618,8 +597,8 @@ function handleJobError(job, err) {
   if (job && job.epoch !== sessionEpoch) return;
   const msg = errorMessage(err, '识别失败，请稍后重试。');
   if (isOfflineError(err)) {
-    pendingError = { kind: 'offline', title: '无法连接本地引擎', short: '引擎未连接', message: '字幕与拍照翻译需要本机引擎。请在项目目录运行 python app.py（或确认后端已启动），然后重试；也可直接关闭提示。', retry: job, showExamples: false };
-    toast('本地引擎未连接，请先运行 python app.py。', { kind: 'error', title: '连接失败', duration: 4200 });
+    pendingError = { kind: 'offline', title: '暂时无法连接', short: '未连接', message: '请稍后重试，或关闭提示。', retry: job, showExamples: false };
+    toast('暂时无法连接，请稍后重试。', { kind: 'error', title: '连接失败', duration: 4200 });
     checkHealth({ silent: true });
   } else if (err && err.code === 'sample_fetch') {
     pendingError = { kind: 'sample', title: '示例音频不可用', short: '示例不可用', message: msg, retry: job, showExamples: true };
@@ -642,7 +621,7 @@ async function handleUtteranceResponse(job, resp) {
   if (!text) {
     pendingError = {
       kind: 'empty', title: '没有识别到语音内容', short: '未识别到语音',
-      message: '可能是音量太小、环境太吵或这段没有有效人声。请靠近麦克风再说一次，或直接点示例体验完整流程。',
+      message: '可能是音量太小、环境太吵或这段没有有效人声。请靠近麦克风再说一次，或上传音频体验完整流程。',
       retry: job, showExamples: true,
     };
     toast('没有识别到语音内容，请再说一次。', { kind: 'info', duration: 2600 });
@@ -745,12 +724,32 @@ async function synthesizeCaption(cap, { autoplay = true } = {}) {
     }
   } catch (err) {
     if (epoch !== sessionEpoch || !state.captions.includes(cap)) return;
+    // 服务端朗读不可用：改用浏览器自带朗读兜底，字幕照常
+    const ready = await browserFallbackReady(myLang);
+    if (epoch !== sessionEpoch || !state.captions.includes(cap)) return;
     cap.ttsPending = false;
+    if (ready.ok) {
+      cap.ttsError = '';
+      cap.tts = { lang: myLang, voice: '', ms: null, text: plan.text, cached: false, browser: true };
+      saveSession();
+      refreshCaptionCard(cap);
+      if (autoplay && state.speak && !state.speakPaused && !manualPlay.has(cap.id) && epoch === sessionEpoch) {
+        try {
+          await speaker.speakBrowser(plan.text, { lang: myLang, rate: cap.rate || '+0%', id: `auto:${cap.id}` });
+        } catch (playErr) {
+          if (epoch === sessionEpoch && state.captions.includes(cap)) {
+            cap.playErr = errorMessage(playErr, '朗读播放失败');
+            refreshCaptionCard(cap);
+          }
+        }
+      }
+      return;
+    }
     cap.tts = null;
-    cap.ttsError = errorMessage(err, '朗读暂不可用');
+    cap.ttsError = ready.message || errorMessage(err, '朗读暂不可用');
     saveSession();
     refreshCaptionCard(cap);
-    if (state.speak) toast('朗读暂不可用，字幕已正常显示。', { kind: 'info', duration: 2200 });
+    if (state.speak) toast(cap.ttsError, { kind: 'info', duration: 2600 });
     if (isOfflineError(err)) checkHealth({ silent: true });
   }
 }
@@ -784,9 +783,12 @@ async function replayCaption(id) {
   const btns = li ? [...li.querySelectorAll('[data-action="replay"]')] : [];
   btns.forEach((b) => b.classList.add('is-busy'));
   try {
-    const { blob } = await postTts({ text: plan.text, lang: state.myLang, voice: state.voice || undefined, rate: rateParam(state.rate) });
+    const speaking = speakWithFallback(speaker, {
+      text: plan.text, lang: state.myLang, voice: state.voice || undefined,
+      rate: rateParam(state.rate), id: `replay:${id}`,
+    });
     btns.forEach((b) => b.classList.remove('is-busy'));
-    await speaker.playBlob(blob, { id: `replay:${id}` });
+    await speaking;
   } catch (err) {
     btns.forEach((b) => b.classList.remove('is-busy'));
     toast(errorMessage(err, '朗读失败，请稍后重试。'), { kind: 'error', title: '朗读失败' });
@@ -954,7 +956,7 @@ function retryPending() {
 async function startAuto() {
   if (micStatus !== 'idle') return;
   if (asrBusy()) {
-    toast('语音模型还在加载中（首次启动会先下载约 460MB，可能数分钟到十几分钟），稍候再试；期间可先用「拍照翻译」与朗读。', { kind: 'info', title: '模型加载中', duration: 4200 });
+    toast('准备中，稍候再试；期间可先用「拍照翻译」。', { kind: 'info', title: '准备中', duration: 4200 });
     return;
   }
   pendingError = null;
@@ -984,7 +986,7 @@ function pttStart() {
   if (micStatus === 'listening' || micStatus === 'requesting') return;
   if (pttHeld || micStatus === 'recording') return;
   if (asrBusy()) {
-    toast('语音模型还在加载中（首次启动会先下载约 460MB，可能数分钟到十几分钟），稍候再试；期间可先用「拍照翻译」与朗读。', { kind: 'info', title: '模型加载中', duration: 4200 });
+    toast('准备中，稍候再试；期间可先用「拍照翻译」。', { kind: 'info', title: '准备中', duration: 4200 });
     return;
   }
   pendingError = null;
@@ -1106,7 +1108,7 @@ function onUploadPicked(file) {
 function exportNotes() {
   const caps = [...state.captions].reverse();
   if (!caps.length) {
-    toast('还没有字幕可导出，先说一句或试一个示例吧。', { kind: 'info', duration: 2400 });
+    toast('还没有字幕可导出，先开始聆听说一句吧。', { kind: 'info', duration: 2400 });
     return;
   }
   const lines = [];
@@ -1114,7 +1116,7 @@ function exportNotes() {
   lines.push(`- 导出时间：${fmtDateTime(Date.now())}`);
   lines.push(`- 记录句数：${caps.length} 句`);
   lines.push(`- 我的收听语言：${langName(state.myLang)}${state.voice ? `（${voiceLabel(state.voice)} · 语速 ${rateText(state.rate)}）` : ''}`);
-lines.push('- 链路：本机 Whisper ASR → 在线翻译 → edge 神经 TTS；音频不离开设备', '');
+
   lines.push('---', '');
   caps.forEach((cap, i) => {
     const lang = normalizeLang(cap.lang) || 'zh';
@@ -1124,11 +1126,10 @@ lines.push('- 链路：本机 Whisper ASR → 在线翻译 → edge 神经 TTS�
     lines.push('**原文**', '', `> ${cap.text.replace(/\r?\n+/g, ' ')}`, '');
     if (lang !== 'en' && tr.en && pickText(tr.en)) lines.push('**English**', '', `> ${tr.en.text.replace(/\r?\n+/g, ' ')}`, '');
     if (lang !== 'zh' && tr.zh && pickText(tr.zh) && tr.zh.text.trim() !== cap.text.trim()) lines.push('**中文**', '', `> ${tr.zh.text.replace(/\r?\n+/g, ' ')}`, '');
-    const ttsNote = cap.ttsError ? ' · TTS 不可用' : (cap.ttsPending ? ' · 朗读合成中' : (!cap.tts ? ' · 无朗读音频' : ''));
-    lines.push(`*ASR ${fmtSec(t.asr)} · MT ${fmtSec(t.mt)} · 字幕上屏 ${fmtSec(t.caption)} · TTS ${fmtSec(t.tts)} · 端到端 ${fmtSec(t.total)}${ttsNote}*`, '');
+    const ttsNote = cap.ttsError ? ' · 朗读暂不可用' : (cap.ttsPending ? ' · 朗读准备中' : (!cap.tts ? ' · 无朗读' : ''));
     lines.push('---', '');
   });
-  lines.push('> 由一路同声 EchoWay 在本机生成 · 听力无障碍 · 粤 · 普 · 英');
+  lines.push('> 一路同声 EchoWay · 粤 · 普 · 英');
   const filename = 'echoway-captions.txt';
   try {
     downloadFile(filename, `${lines.join('\n')}\n`, 'text/markdown;charset=utf-8');
@@ -1366,6 +1367,8 @@ function spaceUp() {
 
 /* ---------------- 事件绑定 ---------------- */
 function wire() {
+  // 笔记页删除等外部改动共用字幕数据后，字幕流/句数/大屏同步刷新
+  document.addEventListener('echoway:captions-changed', () => { renderFeed(); renderBigscreen(); });
   // 听到的语言
   const sg = $('#source-group');
   if (sg) {
@@ -1455,10 +1458,21 @@ function wire() {
   window.addEventListener('pointercancel', () => {
     if (pttHeld && state.mode === 'ptt') pttStop();
   });
-  // 示例按钮
-  for (const b of $$('.sample[data-sample]')) {
-    b.addEventListener('click', () => enqueueSample(b.dataset.sample));
-  }
+  // 示例按钮：仅当服务端开启可选示例包时动态渲染
+  loadExamples().then((ex) => {
+    if (!ex.enabled || !ex.audio.length) return;
+    SAMPLES = Object.fromEntries(ex.audio.map((a) => [a.key, a]));
+    const sec = $('#examples-sec'); const list = $('#samples-list');
+    if (sec && list) {
+      sec.hidden = false;
+      list.innerHTML = ex.audio.map((a) => `<button type="button" class="sample" data-sample="${escapeHtml(a.key)}" aria-label="播放${escapeHtml(a.label)}示例"><span class="sample-text"><strong>${escapeHtml(a.label)}</strong><small>${escapeHtml(a.meta || '')}</small></span></button>`).join('');
+      for (const b of list.querySelectorAll('.sample[data-sample]')) {
+        b.addEventListener('click', () => enqueueSample(b.dataset.sample));
+      }
+    }
+    const es = $('#empty-sample');
+    if (es && SAMPLES.yue) es.hidden = false;
+  });
   // 上传音频
   const upBtn = $('#upload-btn');
   const upInput = $('#audio-input');

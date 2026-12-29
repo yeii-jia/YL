@@ -21,7 +21,7 @@ WEB_DIR = ROOT / "web"
 SAMPLES_DIR = ROOT / "samples"
 
 NAME = "EchoWay"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 logger = logging.getLogger("echoway.config")
 
@@ -47,6 +47,17 @@ def _env_bool(name: str, default: bool) -> bool:
 # ---------------------------------------------------------------------------
 HOST = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
 PORT = _env_int("PORT", 8000)
+# 可选访问令牌：设置后 /api/*（health 除外）需带 X-EchoWay-Token 或 Authorization: Bearer。
+# 本机单机默认不设；局域网/机构部署必须设置。令牌只从环境变量读取。
+ACCESS_TOKEN = os.environ.get("ECHOWAY_ACCESS_TOKEN", "").strip()
+# 每 IP 每分钟请求上限（/api/*），0 = 不限流
+RATE_LIMIT_PER_MIN = _env_int("ECHOWAY_RATE_LIMIT_PER_MIN", 180)
+# 示例数据包开关：正式版默认关闭，示例与程序逻辑分离；演示/验收时显式开启。
+EXAMPLES_ENABLED = _env_bool("ECHOWAY_EXAMPLES", False)
+# CORS 允许来源（逗号分隔）；默认仅本机来源，禁止通配。
+CORS_ORIGINS = [o.strip() for o in os.environ.get(
+    "ECHOWAY_CORS_ORIGINS",
+    "http://127.0.0.1:8000,http://localhost:8000").split(",") if o.strip()]
 LOG_LEVEL = os.environ.get("ECHOWAY_LOG_LEVEL", "INFO").upper()
 
 # ---------------------------------------------------------------------------
@@ -58,8 +69,8 @@ MAX_TEXT_CHARS = 1000
 MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024
 
-# 音频缓存：契约要求至少保留 15 分钟；默认 20 分钟（1200s），可用环境变量覆盖。
-AUDIO_TTL_SEC = _env_int("ECHOWAY_AUDIO_TTL_SEC", 1200)
+# TTS 音频内存缓存：默认 10 分钟（600s），到期自动清理，可用环境变量覆盖。
+AUDIO_TTL_SEC = _env_int("ECHOWAY_AUDIO_TTL_SEC", 600)
 AUDIO_CACHE_MAX = _env_int("ECHOWAY_AUDIO_CACHE_MAX", 400)
 TTS_CACHE_TTL_SEC = _env_int("ECHOWAY_TTS_CACHE_TTL_SEC", 3600)
 TTS_CACHE_MAX = _env_int("ECHOWAY_TTS_CACHE_MAX", 300)
@@ -74,7 +85,7 @@ ASR_DEVICE = os.environ.get("ECHOWAY_ASR_DEVICE", "cpu").strip() or "cpu"
 ASR_COMPUTE = os.environ.get("ECHOWAY_ASR_COMPUTE", "int8").strip() or "int8"
 # 0 = 交给 CTranslate2 自动决定；默认 8 物理核（见 docs/FEASIBILITY.md 实测）
 ASR_CPU_THREADS = _env_int("ECHOWAY_ASR_CPU_THREADS", 8)
-ASR_BEAM_SIZE = _env_int("ECHOWAY_ASR_BEAM_SIZE", 5)
+ASR_BEAM_SIZE = _env_int("ECHOWAY_ASR_BEAM_SIZE", 1)  # 课堂短句默认贪心解码降延迟；质量优先可设 5
 # 短句场景开启 VAD 可过滤静音、避免静音段幻觉；可用 ECHOWAY_ASR_VAD=0 关闭
 ASR_VAD = _env_bool("ECHOWAY_ASR_VAD", True)
 # 繁体 → 简体（opencc，可选；未安装或设为 0 则保持 Whisper 原始输出）
@@ -115,17 +126,43 @@ LOCAL_EN_ZH_MODEL = os.environ.get("ECHOWAY_LOCAL_EN_ZH_MODEL", "Helsinki-NLP/op
 LOCAL_TRANSLATE_MAX_CHARS = _env_int("ECHOWAY_LOCAL_TRANSLATE_MAX_CHARS", 400)
 
 # ---------------------------------------------------------------------------
-# OpenDev（NextRouter）官方算力：OpenAI 兼容 LLM 翻译（可选，默认关闭）
+# AI API（OpenAI 兼容）：翻译主提供方 + 朗读主提供方（可选，默认关闭）
 # ---------------------------------------------------------------------------
-# 赛事提供的 OpenDev 通行证可用 OpenAI 兼容协议调用大模型：
-#   BASE URL https://api.openai-next.com/v1（带 /v1），Authorization: Bearer <key>
-# 设置 ECHOWAY_OPENDEV_API_KEY 后启用；它作为翻译主提供方（优先于 MyMemory），
-# 失败时自动回退 MyMemory（及本地回退，如开启）。Key 只从环境变量读取，绝不写入仓库。
-OPENDEV_API_KEY = os.environ.get("ECHOWAY_OPENDEV_API_KEY", "").strip()
-OPENDEV_BASE_URL = (os.environ.get("ECHOWAY_OPENDEV_BASE_URL", "https://api.openai-next.com/v1").strip()
-                    or "https://api.openai-next.com/v1").rstrip("/")
-OPENDEV_MODEL = os.environ.get("ECHOWAY_OPENDEV_MODEL", "deepseek-v4-flash").strip() or "deepseek-v4-flash"
-OPENDEV_TIMEOUT_SEC = _env_int("ECHOWAY_OPENDEV_TIMEOUT_SEC", 25)
+# 业务走 AI API：设置 ECHOWAY_AI_API_KEY 后启用，翻译优先 AI、失败回退 MyMemory；
+# 朗读优先 AI 语音合成、失败回退 edge-tts。正式部署填自己的 base_url/key/model。
+# 旧变量名 ECHOWAY_OPENDEV_* 继续兼容（赛事 OpenDev 通行证同为 OpenAI 兼容端点）。
+# Key 只从环境变量读取，绝不写入仓库/前端/日志。
+AI_API_KEY = (os.environ.get("ECHOWAY_AI_API_KEY", "").strip()
+              or os.environ.get("ECHOWAY_OPENDEV_API_KEY", "").strip())
+AI_BASE_URL = (os.environ.get("ECHOWAY_AI_BASE_URL", "").strip()
+               or os.environ.get("ECHOWAY_OPENDEV_BASE_URL", "").strip()
+               or "https://api.openai-next.com/v1").rstrip("/")
+AI_MODEL = (os.environ.get("ECHOWAY_AI_MODEL", "").strip()
+            or os.environ.get("ECHOWAY_OPENDEV_MODEL", "").strip()
+            or "gpt-6.3-astra")
+AI_TIMEOUT_SEC = _env_int("ECHOWAY_AI_TIMEOUT_SEC",
+                          _env_int("ECHOWAY_OPENDEV_TIMEOUT_SEC", 25))
+# AI 语音合成模型（OpenAI 兼容 /audio/speech）；音色按语言映射，可用环境变量覆盖。
+# OpenDev/Credits 上游单个 TTS 模型会过载/欠费（2026-12-28 实测 tts-1/tts-1-hd
+# upstream_rate_limit、qwen3-tts-flash Arrearage），故默认多模型链逐个试，
+# 任一成功即用；ECHOWAY_AI_TTS_MODELS 逗号分隔可覆盖整条链。
+AI_TTS_MODEL = os.environ.get("ECHOWAY_AI_TTS_MODEL", "tts-1").strip() or "tts-1"
+AI_TTS_MODELS = [m.strip() for m in os.environ.get(
+    "ECHOWAY_AI_TTS_MODELS", "tts-1,tts-1-hd,qwen3-tts-flash").split(",") if m.strip()]
+if AI_TTS_MODEL not in AI_TTS_MODELS:
+    AI_TTS_MODELS.insert(0, AI_TTS_MODEL)
+AI_TTS_VOICES = {
+    "yue": os.environ.get("ECHOWAY_AI_TTS_VOICE_YUE", "alloy").strip() or "alloy",
+    "zh": os.environ.get("ECHOWAY_AI_TTS_VOICE_ZH", "alloy").strip() or "alloy",
+    "en": os.environ.get("ECHOWAY_AI_TTS_VOICE_EN", "alloy").strip() or "alloy",
+}
+# qwen3-tts-flash 不认 OpenAI 音色名，按语言给其自有音色（Cherry/Ethan/Serena）
+AI_TTS_QWEN_VOICES = {"yue": "Cherry", "zh": "Cherry", "en": "Ethan"}
+# 兼容旧名（health/文档/测试仍引用）
+OPENDEV_API_KEY = AI_API_KEY
+OPENDEV_BASE_URL = AI_BASE_URL
+OPENDEV_MODEL = AI_MODEL
+OPENDEV_TIMEOUT_SEC = AI_TIMEOUT_SEC
 
 # ---------------------------------------------------------------------------
 # TTS（edge-tts）

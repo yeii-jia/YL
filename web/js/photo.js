@@ -1,19 +1,18 @@
 /* EchoWay · 拍照翻译：拖拽/选图/示例 → OCR 坐标框 + 逐行译文 + 朗读 */
 import { $, $$, normalizeLang, langName, langMeta, fmtSec, escapeHtml, announce } from './util.js';
 import { state } from './store.js';
-import { postImageTranslate, postTts, postTranslate, errorMessage, isOfflineError } from './api.js';
+import { postImageTranslate, postTranslate, errorMessage, isOfflineError } from './api.js';
+import { speakWithFallback } from './speak.js';
 import { toast } from './ui.js';
 import { speaker } from './live.js';
 import { allVoices, checkHealth } from './engine.js';
+import { loadExamples } from './examples.js';
 
-const PHOTO_SAMPLES = {
-  menu: { url: '/samples/menu_zh.png', filename: 'menu_zh.png', label: '茶餐厅菜单' },
-  notice: { url: '/samples/notice_en.png', filename: 'notice_en.png', label: 'English notice' },
-};
+let PHOTO_SAMPLES = {}; // 由可选示例包清单填充，正式版为空
 const SRC_LABEL = { zh: '中文', en: 'English', mixed: '中英混合' };
 const MAX_BYTES = 12 * 1024 * 1024;
 const LOAD_STAGES = [
-  { at: 0, preview: '本机 OCR 识别中…', text: '本机 OCR 识别文字中…', step: 0 },
+  { at: 0, preview: '识别中…', text: '识别文字中…', step: 0 },
       { at: 1500, preview: '在线翻译逐行生成中…', text: '在线翻译逐行生成中…', step: 1 },
   { at: 3600, preview: '准备朗读音频…', text: '准备朗读音频…', step: 2 },
 ];
@@ -517,7 +516,7 @@ async function analyze(file, name, { sampleKey = '' } = {}) {
     const msgEl = el('photo-error-msg');
     let msg;
     if (isOfflineError(err)) {
-      msg = '无法连接本地引擎。请在项目目录运行 python app.py（或确认后端已启动），然后点击「重试」。';
+      msg = '暂时无法连接，请稍后点击「重试」。';
       checkHealth({ silent: true });
     } else if (err && err.code === 'empty_ocr') {
       msg = err.message;
@@ -527,35 +526,12 @@ async function analyze(file, name, { sampleKey = '' } = {}) {
       msg = errorMessage(err, '识别或翻译失败，请稍后重试；也可以换一张更清晰的图片。');
     }
     if (msgEl) msgEl.textContent = msg;
-    toast(isOfflineError(err) ? '本地引擎未连接，无法识别图片。' : '这张图片没能识别成功，请重试或换一张。', { kind: 'error', title: '图片识别失败' });
+    toast(isOfflineError(err) ? '暂时无法连接，请稍后重试。' : '这张图片没能识别成功，请重试或换一张。', { kind: 'error', title: '图片识别失败' });
   } finally {
     if (controller === ctrl) controller = null;
   }
 }
-function renderTimings(data) {
-  const elT = el('photo-timings');
-  if (!elT) return;
-  const parts = [];
-  if (typeof data.ocr_ms === 'number') parts.push(`<span>OCR <span class="pt-strong">${fmtSec(data.ocr_ms)}</span></span>`);
-  if (typeof data.translate_ms === 'number') parts.push(`<span>翻译 <span class="pt-strong">${fmtSec(data.translate_ms)}</span></span>`);
-  if (typeof data.total_ms === 'number') parts.push(`<span>合计 <span class="pt-strong">${fmtSec(data.total_ms)}</span></span>`);
-  if (!parts.length) {
-    elT.hidden = true;
-    return;
-  }
-  // 朗读语言 = 后端实际合成所用语言（tts.lang）；关闭/未合成时如实标注
-  const off = state.myLang === 'off';
-  const actual = data.tts && data.tts.lang ? data.tts.lang : '';
-  let langPart;
-  if (off || !actual) {
-    langPart = `<span class="pt-sep">·</span><span class="pt-lang">朗读 · ${off ? '关闭' : '未合成'}</span>`;
-  } else {
-    const actualMeta = langMeta(actual);
-    langPart = `<span class="pt-sep">·</span><span class="pt-lang"><span class="mini-badge ${actual}">${actualMeta.badge}</span>朗读 · ${langName(actual)}</span>`;
-  }
-  elT.innerHTML = parts.join('<span class="pt-sep">·</span>') + langPart;
-  elT.hidden = false;
-}
+function renderTimings(data) { const elT = el('photo-timings'); if (elT) { elT.hidden = true; elT.innerHTML = ''; } }
 
 /* ---------------- 选图 / 示例 / 拖拽 ---------------- */
 function pickFile() {
@@ -624,7 +600,7 @@ async function loadSample(key) {
     const res = await fetch(def.url, { cache: 'no-store' });
     if (my !== seq) return;
     if (!res.ok) {
-      const e = new Error(`示例图片不可用（HTTP ${res.status}），请确认 samples/ 目录已生成示例图片，或点击「选择图片」上传本地图片。`);
+      const e = new Error(`示例图片不可用（HTTP ${res.status}），请点击「选择图片」上传本地图片。`);
       e.code = 'sample_fetch';
       throw e;
     }
@@ -642,10 +618,10 @@ async function loadSample(key) {
     const msgEl = el('photo-error-msg');
     if (msgEl) {
       msgEl.textContent = isOfflineError(err)
-        ? '无法连接本地引擎。请在项目目录运行 python app.py（或确认后端已启动），然后点击「重试」。'
+        ? '暂时无法连接，请稍后点击「重试」。'
         : (err && err.message) || '示例图片载入失败，请改用上传图片。';
     }
-    toast('示例图片载入失败，可点击「选择图片」上传本地图片。', { kind: 'error', title: '示例不可用' });
+    toast('示例图片载入失败，可点击「选择图片」上传图片。', { kind: 'error', title: '示例不可用' });
     if (isOfflineError(err)) checkHealth({ silent: true });
   }
 }
@@ -712,9 +688,9 @@ async function readLine(i) {
   if (btn) btn.classList.add('is-busy');
   try {
     const voice = voiceFor(plan.lang);
-    const { blob } = await postTts({ text: plan.text, lang: plan.lang, voice, rate: rateParamSafe() });
+    const speaking = speakWithFallback(speaker, { text: plan.text, lang: plan.lang, voice, rate: rateParamSafe(), id });
     if (btn) btn.classList.remove('is-busy');
-    await speaker.playBlob(blob, { id });
+    await speaking;
   } catch (err) {
     if (btn) btn.classList.remove('is-busy');
     toast(errorMessage(err, '朗读失败，请稍后重试。'), { kind: 'error', title: '朗读失败' });
@@ -731,7 +707,8 @@ async function readAll() {
     toast('朗读已关闭，可在「实时同传」页开启朗读开关或选择收听语言。', { kind: 'info', duration: 2600 });
     return;
   }
-  if (speaker.currentId === 'photo:all') {
+  if (speaker.currentId === 'photo:all'
+    || (photo.readAllBusy && String(speaker.currentId || '').startsWith('photo:line:'))) {
     speaker.stop();
     return;
   }
@@ -741,13 +718,11 @@ async function readAll() {
     resetReadAllUI();
     try {
       await speaker.playUrl(tts.audio_url, { id: 'photo:all' });
-    } catch (err) {
-      toast(errorMessage(err, '朗读全部失败，请稍后重试。'), { kind: 'error', title: '朗读失败' });
-      resetReadAllUI();
+      return;
+    } catch {
+      // 整段朗读播不了：改逐行朗读（服务端失败会自动用浏览器自带朗读）
     }
-    return;
   }
-  // 后端未返回整段 TTS：退化为逐行顺序合成朗读
   const lines = Array.isArray(photo.data.lines) ? photo.data.lines : [];
   photo.readAllBusy = true;
   resetReadAllUI();
@@ -756,9 +731,10 @@ async function readAll() {
       const plan = lineReadPlan(lines[i], i);
       if (!plan) continue;
       const voice = voiceFor(plan.lang);
-      const { blob } = await postTts({ text: plan.text, lang: plan.lang, voice, rate: rateParamSafe() });
-      const finished = await speaker.playBlob(blob, { id: `photo:line:${i}` });
-      if (!finished) break; // 被用户打断
+      const r = await speakWithFallback(speaker, {
+        text: plan.text, lang: plan.lang, voice, rate: rateParamSafe(), id: `photo:line:${i}`,
+      });
+      if (!r.finished) break; // 被用户打断
     }
   } catch (err) {
     toast(errorMessage(err, '朗读失败，请稍后重试。'), { kind: 'error', title: '朗读失败' });
@@ -817,7 +793,7 @@ function wire() {
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
       resetToIdle();
-      announce('已返回示例列表，请选择一张图片或上传。');
+      announce('请选择一张图片或上传。');
       const idle = el('drop-idle');
       const first = idle && idle.querySelector('.photo-sample');
       if (first) first.focus({ preventScroll: true });
@@ -841,6 +817,20 @@ function wire() {
   if (retry) retry.addEventListener('click', retryCurrent);
   const emptySample = el('photo-empty-sample');
   if (emptySample) emptySample.addEventListener('click', () => loadSample('menu'));
+  loadExamples().then((ex) => {
+    if (!ex.enabled || !ex.photo.length) return;
+    PHOTO_SAMPLES = Object.fromEntries(ex.photo.map((a) => [a.key, a]));
+    const or = el('photo-examples-or'); const list = el('photo-samples-list');
+    if (or) or.hidden = false;
+    if (list) {
+      list.innerHTML = ex.photo.map((a) => `<button type="button" class="photo-sample" data-photo-sample="${escapeHtml(a.key)}"><span class="ps-text"><strong>${escapeHtml(a.label)}</strong><small>${escapeHtml(a.meta || '')}</small></span></button>`).join('');
+      for (const b of list.querySelectorAll('[data-photo-sample]')) {
+        b.addEventListener('click', () => loadSample(b.dataset.photoSample));
+      }
+    }
+    const es = el('photo-empty-sample');
+    if (es && PHOTO_SAMPLES.menu) es.hidden = false;
+  });
   for (const b of $$('[data-photo-sample]')) {
     b.addEventListener('click', () => loadSample(b.dataset.photoSample));
   }
