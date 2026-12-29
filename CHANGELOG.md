@@ -2,6 +2,11 @@
 
 本文件按日期记录对 EchoWay 的实质改动。更完整的「读到了什么 → 为什么改 → 怎么验证 → 还没做什么」见 [`docs/IMPROVEMENT_LOG_20261228.md`](docs/IMPROVEMENT_LOG_20261228.md)。
 
+## 2026-12-29
+
+### 发布
+- 将 12-28 的修复与改进推送到 GitHub `main`，功能提交为 [`c892a71`](https://github.com/yeii-jia/YL/commit/c892a71e1fde7fcd1b2495191975dc55c369dcb4)（18 个文件），GitHub Actions CI 已通过。
+
 ## 2026-12-28
 
 ### 修复
