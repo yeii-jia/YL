@@ -1,5 +1,7 @@
 # EchoWay 测试集
 
+> 环境：Python 3.10–3.12（推荐 3.12；`rapidocr-onnxruntime` 当前无 3.13 兼容 wheel），并安装 `requirements.txt` 与 `playwright`。
+
 AI 功能产品必须有测试集。本目录是测试资产，与程序分离：正式版前端不带、不引用，
 只在验收时运行。样本不含任何个人信息。
 

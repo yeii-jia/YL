@@ -1,5 +1,7 @@
 # EchoWay 验收清单（Acceptance）
 
+> **历史清单（旧版 UI）**：勾选依据来自 2026-12-27 及以前的旧版 UI 的 E2E / a11y / 探针 / 截图与 39+9 项单测；2026-12-30 合入 v0.2 后，新增页面、示例默认关闭、AI TTS 回退、安全层与 52+10 项测试尚未逐项回填。请把本表当作 v0.1 基线，而不是 v0.2 当前验收结论。
+
 > 适用于线上初赛原型：`python app.py` 后访问 `http://127.0.0.1:8000`。  
 > 勾选依据只来自**实际执行过的验证**：`tools/ui_e2e.py`（Playwright 端到端，报告 [`E2E_REPORT.md`](E2E_REPORT.md)）、`tools/a11y_audit.py`（[`A11Y_REPORT.md`](A11Y_REPORT.md)）、`tools/state_probes.py`（离线/无麦克风权限探针，[`DEGRADED_PROBES.md`](DEGRADED_PROBES.md)）、`server/smoke_test.py`（48 项，摘要见 [`EVALUATION.md`](EVALUATION.md) §2）、`tools/record_demo.py`（视频 + 抽帧 OCR 核对，见 [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md)）、`tools/latency_breakdown.py`（12-27 固定 4 样本冷/热延迟基准，[`EVALUATION.md`](EVALUATION.md) §12.8）、`tests/`（单元测试 39+9 项）与 `tools/link_audit.py`（见 [`EVALUATION.md`](EVALUATION.md) §9.3），以及人工验证（逐项标注）。  
 > 状态：✅ 已验证 · ⚠️ 部分验证/仅代码路径 · ⬜ 未验证（不写成已完成）。

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # EchoWay 一路同声 · macOS / Linux 一键启动
-# 做什么：找到 Python 3.10+ → 首次自动创建 .venv 并安装 requirements.txt → 启动 app.py → 尝试打开浏览器。
+# 做什么：找到 Python 3.10–3.12（推荐 3.12）→ 首次自动创建 .venv 并安装 requirements.txt → 启动 app.py → 尝试打开浏览器。
 # 用法：
 #   ./start.sh                      # 默认端口 8000
 #   ./start.sh --port 8000 --no-browser
@@ -26,11 +26,11 @@ done
 
 PY="${PYTHON:-python3}"
 if ! command -v "$PY" >/dev/null 2>&1; then
-  echo "× 未找到 $PY。请先安装 Python 3.10+（macOS：brew install python；Ubuntu/Debian：sudo apt install python3 python3-venv）" >&2
+  echo "× 未找到 $PY。请先安装 Python 3.10–3.12（推荐 3.12；macOS：brew install python@3.12；Ubuntu/Debian：sudo apt install python3 python3-venv）" >&2
   exit 1
 fi
-if ! "$PY" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'; then
-  echo "× 需要 Python 3.10 或更高版本（当前：$("$PY" --version 2>&1)）" >&2
+if ! "$PY" -c 'import sys; raise SystemExit(0 if (3, 10) <= sys.version_info < (3, 13) else 1)'; then
+  echo "× 需要 Python 3.10–3.12（推荐 3.12；3.13+ 当前缺少 rapidocr-onnxruntime 兼容 wheel；当前：$("$PY" --version 2>&1)）" >&2
   exit 1
 fi
 echo "==> Python：$(command -v "$PY")（$("$PY" --version 2>&1)）"

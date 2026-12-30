@@ -1,5 +1,7 @@
 # 演示视频脚本 · 一路同声 EchoWay
 
+> **历史脚本（旧版 UI）**：仓库中两版视频与本文脚本录制于 2026-12-16 至 12-27，对应 v0.2 合并前的 UI；v0.2 合并后未重录。`tools/record_demo.py` 仍依赖旧版选择器，不能保证在当前 `web/index.html` 上直接运行。提交材料若展示 v0.2，应重录或明确标注视频为历史版本。
+
 > 由 `tools/record_demo.py` 从**真实服务**自动录制：Playwright 驱动真实 Chrome 打开 `python app.py` 起的本地服务；Chrome 假麦克风注入 `samples/wav/lecture_yue.wav` 模拟老师讲课；旁白由 edge-tts 神经语音合成（`zh-CN-XiaoxiaoNeural`），叠加 ASS 字幕烧录进画面，再用 ffmpeg 合成 MP4，并附 `.srt` 字幕文件。
 >
 > 所有识别、翻译、朗读、OCR 都是真实模型调用，没有写死结果；画面里的耗时都是本次请求的真实测量值（随机器负载浮动，见 [`EVALUATION.md`](EVALUATION.md) §7）。

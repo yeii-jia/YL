@@ -1,6 +1,6 @@
 ﻿# EchoWay 一路同声 · Windows 一键启动
 #
-# 做什么：找到 Python 3.10+ → 首次自动创建 .venv 并安装 requirements.txt → 启动 app.py → 自动打开浏览器。
+# 做什么：找到 Python 3.10–3.12（推荐 3.12）→ 首次自动创建 .venv 并安装 requirements.txt → 启动 app.py → 自动打开浏览器。
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File .\start.ps1
 #   powershell -ExecutionPolicy Bypass -File .\start.ps1 -Port 8000 -NoBrowser
@@ -23,7 +23,7 @@ function Fail([string]$msg) { Write-Host "× $msg" -ForegroundColor Red; exit 1 
 $req = Join-Path $PSScriptRoot 'requirements.txt'
 $venvDir = Join-Path $PSScriptRoot '.venv'
 $marker = Join-Path $venvDir '.echoway-deps'
-$probe = 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'
+$probe = 'import sys; raise SystemExit(0 if (3, 10) <= sys.version_info < (3, 13) else 1)'
 
 function Resolve-Python {
     $py = Get-Command python -ErrorAction SilentlyContinue
@@ -47,7 +47,7 @@ if (-not (Test-Path -LiteralPath $req)) { Fail "未找到 requirements.txt，请
 
 $basePy = Resolve-Python
 if (-not $basePy) {
-    Fail "未找到 Python 3.10+。请安装 Python 3.10 或更高版本（https://www.python.org/downloads/，安装时勾选 Add python.exe to PATH），然后重新运行。"
+    Fail "未找到兼容的 Python。请安装 Python 3.10–3.12（推荐 3.12；3.13+ 当前缺少 rapidocr-onnxruntime 兼容 wheel）：https://www.python.org/downloads/ ，安装时勾选 Add python.exe to PATH，然后重新运行。"
 }
 $baseVersion = (& $basePy --version 2>&1 | Out-String).Trim()
 Write-Step "Python：$basePy（$baseVersion）"

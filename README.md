@@ -9,7 +9,7 @@
 
 > **v0.2 课堂版收口**：首屏聚焦语言选择、开始聆听与字幕区，朗读设置与延迟详情折叠，并新增课堂笔记 / 常用句 / 设置页；示例数据与程序分离，发布版默认不带示例（验收/演示时设 `ECHOWAY_EXAMPLES=1`）；默认只允许同源请求与显式白名单，提供可选访问令牌 `ECHOWAY_ACCESS_TOKEN`（局域网/机构部署必须设置）与每客户端限流；ASR 默认保持已验证的 `beam=5`（`ECHOWAY_ASR_BEAM_SIZE` 可调）。商用验收底线与已知限制见 `docs/COMMERCIAL.md`。真实用户试点尚未进行，未过延迟与试点底线前只称试点版。
 
-> 不是"上传整段录音等云端返回"：语音识别在本机完成（音频不离开设备），字幕边听边出，朗读与翻译并行；拍照翻译走同一套翻译与朗读管线。
+> 不是"上传整段录音等云端返回"：语音识别在本机完成（音频不离开设备），识别后翻译、字幕先上屏，朗读随后合成、不阻塞字幕；拍照翻译走同一套翻译与朗读管线。
 
 ## 演示
 
@@ -44,10 +44,10 @@
 
 ## 快速开始
 
-> 环境：Windows 10/11（主要验证环境）、macOS / Linux，Python 3.10+（开发环境 3.12.10），可联网。  
+> 环境：Windows 10/11（主要验证环境）、macOS / Linux，**Python 3.10–3.12（推荐 3.12；3.13 当前没有 `rapidocr-onnxruntime` 兼容 wheel）**，可联网。  
 > 首次运行会从 `hf-mirror.com` 镜像下载 Whisper `small` 模型（约 460MB，本机实测约 17 分钟、0.3–0.8MB/s，视网络；缓存命中后加载约 6–15 秒）与 Python 依赖。
 
-**一键启动（推荐，Windows）**：仓库根目录双击 `start.bat`，或 PowerShell 运行 `.\start.ps1` —— 自动检测 Python 3.10+、首次创建 `.venv` 并安装依赖（已装过则跳过）、启动服务、后台探测 `/api/health` 后自动打开浏览器。参数：`-Port 8010` 换端口、`-NoVenv` 用当前 Python、`-Reinstall` 强制重装依赖、`-NoBrowser` 不自动开浏览器。macOS / Linux 用 `bash start.sh`（支持 `--port/--no-venv/--reinstall/--no-browser`；**仅代码审查，未在 macOS/Linux 实机运行**）。
+**一键启动（推荐，Windows）**：仓库根目录双击 `start.bat`，或 PowerShell 运行 `.\start.ps1` —— 自动检测 Python 3.10–3.12、首次创建 `.venv` 并安装依赖（已装过则跳过）、启动服务、后台探测 `/api/health` 后自动打开浏览器。参数：`-Port 8010` 换端口、`-NoVenv` 用当前 Python、`-Reinstall` 强制重装依赖、`-NoBrowser` 不自动开浏览器。macOS / Linux 用 `bash start.sh`（支持 `--port/--no-venv/--reinstall/--no-browser`；**仅代码审查，未在 macOS/Linux 实机运行**）。
 
 手动步骤（任选）：
 
@@ -101,25 +101,31 @@ python app.py
 ### 五分钟复验（评审/队友）
 
 ```powershell
-# 终端 1：启动服务（保持运行）
+# 终端 1：启动服务（保持运行；要跑旧版示例 / 录屏脚本时先设 $env:ECHOWAY_EXAMPLES='1'）
 python app.py
 
-# 终端 2：
+# 终端 2：当前 CI 同款轻量验证（已在本轮实际执行）
 python -m unittest discover -s tests -p "test_*.py"   # 单元测试 52 项（无需服务，约 1s）
 node tests/test_web_utils.mjs                          # 前端工具函数 10 项（Node 18+，无需服务与浏览器）
-python tools/link_audit.py                             # 文档站内链接审计（21 文件 116 链接，0 断链）
-python server/smoke_test.py        # 后端 48 项冒烟（约 90–120s）
-python tools/ui_e2e.py             # Playwright 真实浏览器端到端 25 项（约 3–5 分钟），产出 docs/E2E_REPORT.md + 截图
-python tools/latency_breakdown.py --mode deferred   # 12-27 固定 4 样本延迟基准（详见「实测性能」与 docs/EVALUATION.md §12.8）
-python tools/a11y_audit.py         # 无障碍静态审计（桌面 3 视图 + 移动端 3 视图），产出 docs/A11Y_REPORT.md
-python tools/state_probes.py       # 降级探针：后端离线 / 麦克风权限被拒（真实浏览器拦截），产出 docs/DEGRADED_PROBES.md
-python tools/record_demo.py --profile short        # 1 分钟演示（需已装 playwright + ffmpeg）
-python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
+python tools/link_audit.py                             # 文档站内链接审计（当前 25 文件 154 链接，0 断链）
+
+# v0.2 新验收（需要完整模型 / OCR / Playwright 环境；本机尚未完整复跑）
+python tests/testset/run_testset.py --base http://127.0.0.1:8000  # 34 例 API 测试集
+python tests/testset/run_ui.py --base http://127.0.0.1:8000       # 27 例新 UI 流程
+python server/smoke_test.py        # 后端 48 项冒烟（旧版基线脚本，需完整依赖）
+
+# 以下脚本针对 pre-v0.2 旧 UI，尚未迁移到 v0.2 的新页面（例如示例 data-testid、导出菜单已变化）；
+# 在更新选择器 / 重录之前，不要把它们的旧报告当作当前版本的验收结果。
+# python tools/ui_e2e.py
+# python tools/a11y_audit.py
+# python tools/state_probes.py
+# python tools/record_demo.py --profile short
+# python tools/record_demo.py --profile walkthrough
 ```
 
-> 示例 / E2E 前置：先设 `ECHOWAY_EXAMPLES=1` 并重启服务，示例按钮与 `/samples` 才可用；否则现有依赖示例按钮的脚本会按预期找不到示例入口。
+> 新测试集说明见 [`tests/testset/README.md`](tests/testset/README.md)。新测试集不依赖示例按钮（`run_ui.py` 用上传文件），基础实例可按默认 `ECHOWAY_EXAMPLES=0` 启动；只有旧版脚本 / 录屏需要示例按钮，才先设 `ECHOWAY_EXAMPLES=1` 并重启服务。
 >
-> 录屏前置：`python -m playwright install chromium ffmpeg`（或已有本机 Chrome；脚本使用 `channel="chrome"`）。
+> 历史录屏 / 旧 E2E 的录屏前置：`python -m playwright install chromium ffmpeg`（或已有本机 Chrome；脚本使用 `channel="chrome"`）。
 >
 > CI：每次 push 自动运行单元测试、前端自测与链接审计（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）。没有 Node 或未装 Playwright 时，跳过对应行即可。
 
@@ -181,7 +187,7 @@ python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 | 待翻译文本（ASR 原文或 OCR 行文本） | **是** → AI 翻译服务（OpenDev `api.openai-next.com`；未配置 Key 或失败时回退 MyMemory） | 服务端内存缓存（24h，按文本哈希）；可选本地 MT 回退（默认关） |
 | 待朗读文本（原文或译文） | **是** → edge-tts 神经语音服务（配 AI Key 时优先 AI TTS，失败回退） | 服务端内存缓存（默认 10 分钟，按文本+音色+语速） |
 | 字幕历史 | 否 | 仅浏览器 `localStorage`，可"清空"一键删除 |
-| API Key | 否 | 默认无需任何 Key；可选 `ECHOWAY_OPENDEV_API_KEY` 仅存本机环境变量 / `.env`（已 gitignore），不进前端、不入库；仓库无密钥、无模型权重 |
+| API Key | 否 | 默认无需任何 Key；可选 `ECHOWAY_OPENDEV_API_KEY`（新名 `ECHOWAY_AI_API_KEY` 兼容）仅存本机环境变量 / `.env`（已 gitignore），不进前端、不入库；仓库无密钥、无模型权重 |
 
 即：**"能离线"仅限识别与 OCR 环节**（ASR 本机、OCR 本机）；翻译与朗读需联网（OpenDev / MyMemory / edge-tts）。断网时字幕仍会以原文出现并标注翻译不可用（`docs/EVALUATION.md §4.4` 为单测模拟，真实断网演练未做）。服务端为本地单进程，默认只监听 `127.0.0.1`。
 
@@ -193,52 +199,56 @@ python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 YL/
 ├─ app.py                  # 启动入口（python app.py → 8000）
 ├─ start.bat · start.ps1 · start.sh  # 一键启动（自动建 venv/装依赖/起服务/开浏览器）
-├─ requirements.txt        # 运行依赖
+├─ requirements.txt        # 运行依赖（Python 3.10–3.12；3.13 缺 rapidocr wheel）
+├─ requirements.lock.txt   # 2026-12-29 实测环境锁定的依赖版本（参考/复现用）
 ├─ requirements-local-mt.txt  # 可选：本地 Marian 翻译回退（默认不装）
 ├─ .env.example             # 可选环境变量示例（OpenDev Key 只放本地 .env，不入库）
 ├─ server/                 # FastAPI 后端与模型管线
 │  ├─ app.py               # 路由、静态资源、错误处理
 │  ├─ asr.py               # faster-whisper 本机识别（VAD/静音切段/语言检测）
-│  ├─ translate.py         # OpenDev 大模型（批量）+ MyMemory 回退 + 可选本地回退 + 缓存
-│  ├─ tts.py               # edge-tts 神经语音
+│  ├─ translate.py         # OpenAI 兼容模型（批量）+ MyMemory 回退 + 可选本地回退 + 缓存
+│  ├─ tts.py               # AI TTS（可选）+ edge-tts 回退 + 缓存 + 状态
 │  ├─ ocr.py               # RapidOCR 文字识别
 │  ├─ audio_store.py       # 内存音频缓存
 │  ├─ config.py            # 配置、音色表、上限
 │  └─ smoke_test.py        # 后端 48 项冒烟
 ├─ web/                    # 前端单页应用（无构建）
 │  ├─ index.html · styles.css
-│  └─ js/ (app, live, photo, audio, api, store, ui, engine, util)
+│  └─ js/ (app, live, photo, audio, api, store, ui, engine, util, pages, speak, examples)
 ├─ samples/                # 示例音频（粤/普/英/混说 mp3+wav）与图片（菜单/告示）+ README + gen_samples.py
 ├─ docs/                   # 产品、API、评测、验收、演示、团队、截图与视频
 │  ├─ PRODUCT.md · API.md · FEASIBILITY.md · EVALUATION.md
-│  ├─ ARCHITECTURE.md · E2E_REPORT.md · A11Y_REPORT.md · DEGRADED_PROBES.md · ACCEPTANCE.md · DEMO_SCRIPT.md · TEAM.md · USER_TEST.md · CP3_SUBMISSION.md · PLATFORM_UPDATE_1227.md
+│  ├─ ARCHITECTURE.md · E2E_REPORT.md（旧 UI）· A11Y_REPORT.md（旧 UI）· DEGRADED_PROBES.md（旧 UI）· ACCEPTANCE.md（旧 UI）· DEMO_SCRIPT.md（旧 UI）· COMMERCIAL.md · TEAM.md · USER_TEST.md · CP3_SUBMISSION.md · PLATFORM_UPDATE_1227.md
 │  ├─ demo/ (两版 mp4 + srt + 旁白 json + slides/)
 │  ├─ benchmark/ (12-27 固定 4 样本延迟基准 JSON + 两阶段探针 JSON)
 │  └─ screenshots/ (E2E 实拍 + demo 关键帧)
 ├─ tests/                  # test_core.py（40 项）· test_security.py（12 项）· test_web_utils.mjs（前端 10 项）· testset/ 验收测试集
-├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py · loading_ui_check.py · link_audit.py · latency_breakdown.py
+├─ tools/                  # legacy 验收脚本（ui_e2e/a11y_audit/state_probes/record_demo 针对旧 UI）· link_audit.py · latency_breakdown.py
 ├─ .github/workflows/ci.yml  # GitHub Actions：单测 + 前端自测 + 链接审计
 └─ README.md · LICENSE
 ```
 
 ## 测试与验收证据
 
+> **证据口径（2026-12-30）**：下表标为“旧版 UI / 历史”的 25 项 E2E、a11y、降级探针、截图和视频都生成于 12-27 及以前，对应 v0.2 合并前的页面，**不能当作 v0.2 当前界面结果**。v0.2 合并后尚未在完整模型环境重跑全量 E2E / 冒烟 / 录屏；已在本机完成的 12-30 集成验证见下一行与改进记录。
+
 | 证据 | 结果 | 来源 |
 |---|---|---|
-| 后端冒烟 | **48/48 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 48/48**；12-25 冷缓存 44/48→46/48 的失败项均为 edge-tts 上游瞬时抖动，重试 2→3 次后减少，见 `§12.7`） | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2`、`§12` |
+| **v0.2 整合后的本地验证（12-30）** | Python **52/52**、前端 **10/10**、FastAPI 路由集成 **12/12**、Edge UI 烟测 **17/17**、文档链接 **154/154**；完整 E2E / 冒烟 / testset 未在本机复跑 | [`docs/IMPROVEMENT_LOG_20261230.md`](docs/IMPROVEMENT_LOG_20261230.md) |
+| 后端冒烟（旧版 UI 基线，12-27 及以前） | **48/48 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 48/48**；12-25 冷缓存 44/48→46/48 的失败项均为 edge-tts 上游瞬时抖动，重试 2→3 次后减少，见 `§12.7`） | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2`、`§12` |
 | 全新环境复现 | 空目录 + 全新 venv 按 README 安装启动：**48/48 通过**；同时发现并修复 PyAV 版本坑（`av 19` 不兼容 → 固定 `av<17`） | `docs/EVALUATION.md §9.2` |
 | 单元测试 / 静态审计 / CI | Python **52/52**（原 39 项 + TTS 缺依赖可读降级 1 项 + 访问边界 12 项：同源/CORS、访问令牌、令牌桶限流）· 前端工具 **10/10**（新增浏览器语音包选择）· ES Module 语法检查 · 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
-| 一键启动 | Windows `start.ps1` 实机验证：复用当前 Python（`-NoVenv`）与全新克隆自动建 `.venv` 两条路径；macOS/Linux 的 `start.sh` 仅代码审查、未实机运行 | `docs/EVALUATION.md §9.3` |
-| 浏览器端到端 E2E | **25/25 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 25/25**；12-27 字幕先行后 B1 12.1s（抓取瞬间脚注 `ASR 7.4s · MT 4.4s · 字幕 11.8s · TTS 合成中`）、B2 8.9s、C1 13 行 14.9s、F4/F4b 无异常/无 5xx） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
-| 无障碍静态审计 | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动） | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
-| 降级探针 | **离线态 / 无麦克风权限 均给出可读提示与替代路径**（真实浏览器拦截模拟） | [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) · `docs/screenshots/10–12` |
+| 一键启动（旧版验证，12-27 及以前） | Windows `start.ps1` 实机验证：复用当前 Python（`-NoVenv`）与全新克隆自动建 `.venv` 两条路径；macOS/Linux 的 `start.sh` 仅代码审查、未实机运行。**12-30 起 Python 版本检查改为 3.10–3.12** | `docs/EVALUATION.md §9.3` |
+| 浏览器端到端 E2E（旧版 UI，历史证据） | **25/25 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 25/25**；12-27 字幕先行后 B1 12.1s（抓取瞬间脚注 `ASR 7.4s · MT 4.4s · 字幕 11.8s · TTS 合成中`）、B2 8.9s、C1 13 行 14.9s、F4/F4b 无异常/无 5xx）。**这是旧版 UI 结果，不能代表 v0.2 当前页面** | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
+| 无障碍静态审计（旧版 UI，历史证据） | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动）；旧版 UI 结果，v0.2 新页面需重跑 | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
+| 降级探针（旧版 UI，历史证据） | **离线态 / 无麦克风权限 均给出可读提示与替代路径**（真实浏览器拦截模拟）；v0.2 新页面需重跑 | [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) · `docs/screenshots/10–12` |
 | 赛事官方模型接入 | 官方 OpenDev 额度（`deepseek-v4-flash`）用于翻译主链路：单句 2.5–4.0s、整图批量 3.3–3.8s、质量示例、回退与无 Key 行为、为何不用官方 ASR/TTS（12-25 用真实 Key 复验） | `docs/EVALUATION.md §12` |
-| **12-27 延迟基准（可复现）** | 固定 4 样本、冷/热双口径、`inline`（旧同步）vs `deferred`（字幕先行/TTS 后置）两模式；脚本 + 原始 JSON 入库，逐例耗时与核心贡献拆解 | `python tools/latency_breakdown.py` · `docs/EVALUATION.md §12.8` · `docs/benchmark/` |
+| **12-27 延迟基准（历史，可复现）** | 固定 4 样本、冷/热双口径、`inline`（旧同步）vs `deferred`（字幕先行/TTS 后置）两模式；脚本 + 原始 JSON 入库，逐例耗时与核心贡献拆解；对应后端 12-27 版本 | `python tools/latency_breakdown.py` · `docs/EVALUATION.md §12.8` · `docs/benchmark/` |
 | **12-27 官方 CP3 体检整改** | 问题陈述重写（谁/场景/损失）、延迟分段基准与核心贡献、真实队友认领清单、真实用户测试重启、在线展示页不可达的本地替代 | [`docs/PLATFORM_UPDATE_1227.md`](docs/PLATFORM_UPDATE_1227.md) · `docs/EVALUATION.md §12.8` |
-| 延迟与质量实测 | ASR/MT/TTS/OCR/端到端分项、样本、长尾、并发、错误路径 15/15 | [`docs/EVALUATION.md`](docs/EVALUATION.md) |
+| 延迟与质量实测（历史） | ASR/MT/TTS/OCR/端到端分项、样本、长尾、并发、错误路径 15/15（12-16~12-27） | [`docs/EVALUATION.md`](docs/EVALUATION.md) |
 | 选型与可行性 | 模型对比、网络限制、本地 MT 实验、最终配置 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) |
-| 验收清单逐项状态 | A–G 共 30+ 项，含证据与未完成项 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) |
-| 演示视频 | 1 分钟（1:01）与完整流程（2:53），含旁白与中文字幕 | `docs/demo/` · 脚本 [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) |
+| 验收清单逐项状态（旧版证据） | A–G 共 30+ 项，含证据与未完成项；需按 v0.2 新 UI 重新核对 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) |
+| 演示视频（旧版 UI） | 1 分钟（1:01）与完整流程（2:53），含旁白与中文字幕；对应 pre-v0.2 页面，v0.2 处理后需重录 | `docs/demo/` · 脚本 [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) |
 | 真实用户测试 | **暂缓，12-27 官方反馈后重启招募**（原定 D2 12-17 未进行；`docs/USER_TEST.md` 仅方案与记录表，**不虚构数据**；12-27 起请队员按 `TEAM.md`「待认领」认领） | `docs/USER_TEST.md` · `docs/TEAM.md` |
 
 ## 已知限制（不藏）
@@ -249,6 +259,8 @@ YL/
 - **TTS**：依赖 edge-tts 上游接口，可能变动/受网络影响；首次自动播放需用户交互触发。
 - **OCR**：只验证了干净样张（Rise 打印体）；手写、低对比、旋转/透视未验证；不支持 PDF/多页。
 - **部署形态**：本地单机单进程（无多 worker、无并发压测、无公网托管 Demo）；视频为真实运行录屏证据。
+- **当前证据版本**：README 中 25 项 E2E、6 视图无障碍、降级探针、48 项冒烟、截图与两版录屏是 **12-27 及以前旧版 UI 的历史证据**。v0.2 合并后尚未在完整模型环境重跑全量 E2E / 冒烟 / 录屏；新测试集 `tests/testset` 已加入但本机因 Python 3.13 缺 RapidOCR wheel 未完整执行。
+- **Python 版本**：实际可用范围为 **3.10–3.12**，推荐 3.12；`rapidocr-onnxruntime` 当前没有 3.13 兼容 wheel。`start.ps1` / `start.sh` 已改为拒绝 3.13+ 并给出提示。
 - **未验证**：真机 Safari/iOS/Android、真实断网演练（页面离线态与麦克风拒绝已由真实浏览器探针验证；翻译/TTS 降级为单测模拟）、真实用户测试（D2 暂缓）。
 - **环境**：主要验证 Windows 11 + Chrome；macOS/Linux 未实机跑全量测试（服务为跨平台 Python；`start.sh` 仅代码审查）。
 
@@ -258,7 +270,7 @@ YL/
 - **为什么翻译/TTS 走在线**：本机 NMT 质量不足以支撑演示（`EVALUATION §4.3`），edge-tts 的音质/延迟远好于离线 TTS；因此明确告知"翻译/朗读文本会发往在线服务"。**翻译主链接入赛事官方 OpenDev 大模型 `deepseek-v4-flash`**：粤语混说、菜名/告示术语质量明显优于 MyMemory，且整图可一次批量；失败自动回退 MyMemory。官方额度里的 ASR/TTS 经实测未采用（whisper-1 6.2s 与本地相当且更慢、gpt-4o transcribe / tts-1 上游过载、qwen3-tts 4.9–5.6s 慢于 edge-tts），见 `EVALUATION §12`。
 - **为什么是原生前端**：无构建、无依赖、离线可开；录屏与审计脚本可直接点 `data-testid`，验收可复现。
 - **为什么逐个阶段显示耗时**：把等待变成可解释的工程数据；缓存、失败、降级都显式呈现（"缓存""TTS 不可用""翻译暂不可用·重试"）。
-- **为什么大量自动化验收**：E2E 25 项、a11y 6 视图、smoke 48 项、视频抽帧 OCR 核对，全部脚本可复跑，供评审核验而非口头声明。
+- **为什么大量自动化验收**：旧版 UI 有 25 项 E2E、6 视图 a11y、48 项冒烟和视频抽帧核对；v0.2 现有 52 项 Python 单测、10 项前端工具和 34+27 例新测试集。旧版 UI 脚本需要迁移选择器 / 重录，历史结果不冒充 v0.2 当前证据。
 
 ## 团队与协作方式
 
@@ -275,12 +287,12 @@ YL/
 | [`docs/API.md`](docs/API.md) | 全部端点、请求/响应、错误码、时限 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 系统架构、模块职责、实时/图片数据流、隐私边界、失败降级矩阵与扩展点 |
 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) | 模型选型、环境与网络、ASR/MT/TTS/OCR 可行性、最终配置 |
-| [`docs/EVALUATION.md`](docs/EVALUATION.md) | 实测数据：ASR/翻译/TTS/OCR/端到端延迟、错误 15/15、已知限制、干净副本验证 |
-| [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) | Playwright E2E 25 项结果与截图 |
-| [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) | 无障碍审计结果（对比度/键盘/移动端） |
-| [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) | 降级探针：后端离线 / 无麦克风权限的真实浏览器验证 |
-| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 验收清单 A–G 逐项勾选与证据 |
-| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 两版视频逐场景脚本、旁白稿、录制与核验方法 |
+| [`docs/EVALUATION.md`](docs/EVALUATION.md) | 历史评测（v0.1，12-16~12-27）：ASR/翻译/TTS/OCR/端到端延迟、错误路径 15/15、已知限制；v0.2 未重做全套模型基准 |
+| [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) | 历史 E2E：旧版 UI 25 项结果与截图（pre-v0.2，待重跑） |
+| [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) | 历史无障碍审计（旧版 UI；v0.2 新页面待重跑） |
+| [`docs/DEGRADED_PROBES.md`](docs/DEGRADED_PROBES.md) | 历史降级探针：旧版 UI 的离线态 / 无麦克风权限验证 |
+| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | 历史验收清单 A–G 逐项勾选与证据（旧版 UI，需按 v0.2 重核对） |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | 历史两版视频（旧版 UI）的逐场景脚本、旁白稿、录制与核验方法 |
 | [`docs/TEAM.md`](docs/TEAM.md) | 人类成员、Agent 分工、三天节奏 |
 | [`docs/USER_TEST.md`](docs/USER_TEST.md) | 真实用户测试方案与记录表（D2 暂缓，未进行） |
 | [`docs/CP3_SUBMISSION.md`](docs/CP3_SUBMISSION.md) | CP3 项目简介草稿、三分钟路演提纲与评委问答（12-27 已更新项目说明与平台记录） |
@@ -288,6 +300,7 @@ YL/
 | [`docs/LOADING_UI_CHECK.md`](docs/LOADING_UI_CHECK.md) | 模型加载期 UI 状态与拦截行为验证（5/5） |
 | [`docs/IMPROVEMENT_LOG_20261228.md`](docs/IMPROVEMENT_LOG_20261228.md) | 12-28 读仓库与选手平台后的改进清单、实施记录、验证与未完成项 |
 | [`docs/IMPROVEMENT_LOG_20261230.md`](docs/IMPROVEMENT_LOG_20261230.md) | 12-30 整合 PR #2 课堂版 v0.2 的三方合并、取舍与本地验证 |
+| [`docs/REVIEW_20261230.md`](docs/REVIEW_20261230.md) | 12-30 合并后复核：历史证据口径、Python 版本边界、旧脚本与新版页面不一致问题 |
 | [`tests/testset/README.md`](tests/testset/README.md) | 34 例 API + 27 例浏览器验收测试集（与发布版程序分离） |
 | [`CHANGELOG.md`](CHANGELOG.md) | 按日期汇总的代码与文档改动记录 |
 
