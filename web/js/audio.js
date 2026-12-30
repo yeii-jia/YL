@@ -1,4 +1,66 @@
-/* EchoWay · 浏览器音频：TTS 播放器 + 麦克风采集（能量 VAD 断句 / 按住说话） */
+/* EchoWay · 浏览器音频：朗读播放（服务端音频 + 浏览器自带朗读兜底）+ 麦克风采集 */
+import { normalizeLang, langName, pickBrowserVoice, browserVoiceLangTag, clamp } from './util.js';
+
+/** 这台设备能不能用浏览器自带朗读 */
+export function browserSpeechSupported() {
+  return typeof window !== 'undefined'
+    && 'speechSynthesis' in window
+    && typeof window.SpeechSynthesisUtterance === 'function';
+}
+
+/** 等语音包清单就绪（部分浏览器要等一拍才有）；没有就返回空清单 */
+export function loadBrowserVoices(timeoutMs = 1000) {
+  if (!browserSpeechSupported()) return Promise.resolve([]);
+  const synth = window.speechSynthesis;
+  const now = synth.getVoices() || [];
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { synth.removeEventListener('voiceschanged', finish); } catch { /* noop */ }
+      resolve(synth.getVoices() || []);
+    };
+    try { synth.addEventListener('voiceschanged', finish); } catch { /* noop */ }
+    window.setTimeout(finish, timeoutMs);
+  });
+}
+
+/** 浏览器朗读对这门语言是否可用；不可用时 message 是给用户看的功能说明 */
+export async function browserFallbackReady(lang) {
+  const l = normalizeLang(lang) || 'zh';
+  if (!browserSpeechSupported()) {
+    return { ok: false, voice: null, message: '这台设备不支持朗读，请换个浏览器试试。' };
+  }
+  const voice = pickBrowserVoice(await loadBrowserVoices(), l);
+  if (!voice) {
+    return { ok: false, voice: null, message: `这台设备没有${langName(l)}朗读语音包，暂时读不了这一句。` };
+  }
+  return { ok: true, voice, message: '' };
+}
+
+function rateMultiplier(rate) {
+  let pct = 0;
+  if (typeof rate === 'string') pct = Number(rate.replace('%', '')) || 0;
+  else if (Number.isFinite(Number(rate))) pct = Number(rate);
+  return clamp(1 + clamp(pct, -20, 20) / 100, 0.5, 1.5);
+}
+
+function chunkForSpeech(text) {
+  const clean = String(text || '').trim();
+  if (clean.length <= 180) return clean ? [clean] : [];
+  const parts = clean.match(/[^。！？!?；;.\n]+[。！？!?；;.]?/g) || [clean];
+  const chunks = [];
+  let cur = '';
+  for (const part of parts) {
+    if (cur && (cur + part).length > 180) { chunks.push(cur); cur = part; }
+    else cur += part;
+    while (cur.length > 180) { chunks.push(cur.slice(0, 180)); cur = cur.slice(180); }
+  }
+  if (cur.trim()) chunks.push(cur);
+  return chunks;
+}
 
 /** 选择当前浏览器支持的录音 MIME（优先 webm/opus；Safari 回退 mp4） */
 export function pickRecorderMime() {
@@ -30,6 +92,8 @@ export class Speaker {
     this.currentId = null;
     this.objectUrl = null;
     this.token = 0;
+    this.mode = null; // 'audio' 服务端音频 | 'browser' 浏览器自带朗读
+    this.browserPaused = false;
     this._listeners = new Set();
     this._bind();
   }
@@ -48,25 +112,34 @@ export class Speaker {
 
   _bind() {
     this.audio.addEventListener('ended', () => {
-      if (!this.currentId) return;
+      if (!this.currentId || this.mode !== 'audio') return;
       this.currentId = null;
+      this.mode = null;
       this._revoke();
       this._emit(false, false);
     });
     this.audio.addEventListener('error', () => {
-      if (!this.currentId) return;
+      if (!this.currentId || this.mode !== 'audio') return;
       this.currentId = null;
+      this.mode = null;
       this._revoke();
       this._emit(false, false);
     });
     this.audio.addEventListener('pause', () => {
-      if (!this.currentId) return;
+      if (!this.currentId || this.mode !== 'audio') return;
       if (!this.audio.ended && !this.audio.paused) return;
       if (this.audio.paused && !this.audio.ended) this._emit(true, true);
     });
     this.audio.addEventListener('play', () => {
-      if (this.currentId) this._emit(true, false);
+      if (this.currentId && this.mode === 'audio') this._emit(true, false);
     });
+  }
+
+  _cancelBrowser() {
+    if (browserSpeechSupported()) {
+      try { window.speechSynthesis.cancel(); } catch { /* noop */ }
+    }
+    this.browserPaused = false;
   }
 
   _revoke() {
@@ -85,17 +158,23 @@ export class Speaker {
   }
 
   isPlaying() {
-    return !!this.currentId && !this.audio.paused && !this.audio.ended;
+    if (!this.currentId) return false;
+    if (this.mode === 'browser') return !this.browserPaused;
+    return !this.audio.paused && !this.audio.ended;
   }
 
   isPaused() {
-    return !!this.currentId && this.audio.paused && !this.audio.ended && this.audio.currentTime > 0;
+    if (!this.currentId) return false;
+    if (this.mode === 'browser') return this.browserPaused;
+    return this.audio.paused && !this.audio.ended && this.audio.currentTime > 0;
   }
 
   /** 播放 URL（/api/audio/{id} 或 /api/tts 生成的 blob URL） */
   async playUrl(url, { id = null } = {}) {
     if (!url) throw new Error('empty_audio_url');
     const tk = ++this.token;
+    this._cancelBrowser();
+    this.mode = 'audio';
     this.currentId = id != null ? String(id) : null;
     try {
       this.audio.pause();
@@ -105,6 +184,7 @@ export class Speaker {
     } catch (err) {
       if (tk !== this.token) return false; // 已被新句打断
       this.currentId = null;
+      this.mode = null;
       this._revoke();
       this._emit(false, false);
       throw err;
@@ -141,9 +221,78 @@ export class Speaker {
     }
   }
 
+  /**
+   * 浏览器自带朗读兜底：按语言挑语音包读出来。
+   * 返回 { finished, voiceName, voiceLang }；被新句/停止打断时 finished=false；
+   * 设备没有对应语音包时抛错，message 可直接给用户看。
+   */
+  async speakBrowser(text, { lang = 'zh', rate = 0, id = null } = {}) {
+    const l = normalizeLang(lang) || 'zh';
+    const ready = await browserFallbackReady(l);
+    if (!ready.ok) {
+      const err = new Error(ready.message);
+      err.code = 'no_browser_voice';
+      throw err;
+    }
+    const chunks = chunkForSpeech(text);
+    if (!chunks.length) {
+      const err = new Error('没有可朗读的文本。');
+      err.code = 'empty_text';
+      throw err;
+    }
+    const tk = ++this.token;
+    this._cancelBrowser();
+    this._clearSrc();
+    this._revoke();
+    this.mode = 'browser';
+    this.browserPaused = false;
+    this.currentId = id != null ? String(id) : null;
+    const synth = window.speechSynthesis;
+    const voice = ready.voice;
+    this._emit(true, false);
+    try {
+      for (const chunk of chunks) {
+        if (tk !== this.token) return { finished: false, voiceName: voice.name || '', voiceLang: voice.lang || '' };
+        await new Promise((resolve, reject) => {
+          const utter = new window.SpeechSynthesisUtterance(chunk);
+          utter.voice = voice;
+          utter.lang = voice.lang || browserVoiceLangTag(l);
+          utter.rate = rateMultiplier(rate);
+          utter.onend = () => resolve(true);
+          utter.onerror = (event) => {
+            const kind = (event && event.error) || '';
+            if (kind === 'canceled' || kind === 'interrupted' || tk !== this.token) resolve(false);
+            else reject(new Error('朗读失败，请稍后重试。'));
+          };
+          synth.speak(utter);
+        }).then((ok) => {
+          if (!ok) throw Object.assign(new Error('interrupted'), { code: 'interrupted' });
+        });
+      }
+    } catch (err) {
+      if (err && err.code === 'interrupted') {
+        return { finished: false, voiceName: voice.name || '', voiceLang: voice.lang || '' };
+      }
+      if (tk === this.token) {
+        this.currentId = null;
+        this.mode = null;
+        this._emit(false, false);
+      }
+      throw err;
+    }
+    if (tk !== this.token) return { finished: false, voiceName: voice.name || '', voiceLang: voice.lang || '' };
+    this.currentId = null;
+    this.mode = null;
+    this.browserPaused = false;
+    this._emit(false, false);
+    return { finished: true, voiceName: voice.name || '', voiceLang: voice.lang || '' };
+  }
+
   stop() {
     this.token += 1;
     this.currentId = null;
+    this.mode = null;
+    this._cancelBrowser();
     this._revoke();
     this._clearSrc();
     this._emit(false, false);
@@ -151,18 +300,29 @@ export class Speaker {
 
   pause() {
     if (!this.currentId) return;
-    try { this.audio.pause(); } catch { /* noop */ }
+    if (this.mode === 'browser') {
+      try { window.speechSynthesis.pause(); } catch { /* noop */ }
+      this.browserPaused = true;
+    } else {
+      try { this.audio.pause(); } catch { /* noop */ }
+    }
     this._emit(true, true);
   }
 
   resume() {
     if (!this.currentId) return;
+    if (this.mode === 'browser') {
+      try { window.speechSynthesis.resume(); } catch { /* noop */ }
+      this.browserPaused = false;
+      this._emit(true, false);
+      return;
+    }
     this.audio.play().catch(() => { /* 用户手势限制等：静默 */ });
   }
 
   togglePause() {
     if (!this.currentId) return false;
-    if (this.audio.paused) { this.resume(); return true; }
+    if (this.isPaused()) { this.resume(); return true; }
     this.pause();
     return false;
   }

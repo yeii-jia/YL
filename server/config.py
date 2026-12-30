@@ -23,7 +23,7 @@ WEB_DIR = ROOT / "web"
 SAMPLES_DIR = ROOT / "samples"
 
 NAME = "EchoWay"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 logger = logging.getLogger("echoway.config")
 
@@ -53,10 +53,16 @@ LOG_LEVEL = os.environ.get("ECHOWAY_LOG_LEVEL", "INFO").upper()
 # 可选访问令牌：默认空（本机演示无需令牌）；设置后除 /api/health 外的 API 必须携带。
 ACCESS_TOKEN = os.environ.get("ECHOWAY_ACCESS_TOKEN", "").strip()
 # 额外允许的跨站来源（逗号分隔）；同源始终允许，无需配置。
-ALLOWED_ORIGINS = parse_allowed_origins(os.environ.get("ECHOWAY_ALLOWED_ORIGINS", ""))
+# ECHOWAY_ALLOWED_ORIGINS 为主，同时兼容 v0.2 分支使用的 ECHOWAY_CORS_ORIGINS。
+_allowed = list(parse_allowed_origins(os.environ.get("ECHOWAY_ALLOWED_ORIGINS", "")))
+_allowed += list(parse_allowed_origins(os.environ.get("ECHOWAY_CORS_ORIGINS", "")))
+ALLOWED_ORIGINS = tuple(dict.fromkeys(_allowed))
+CORS_ORIGINS = list(ALLOWED_ORIGINS)  # 兼容旧配置名 / 旧测试
 # 每客户端每分钟请求数 / 突发容量；0 表示关闭限流（不推荐）。
-RATE_LIMIT_PER_MIN = max(0, _env_int("ECHOWAY_RATE_LIMIT_PER_MIN", 240))
+RATE_LIMIT_PER_MIN = max(0, _env_int("ECHOWAY_RATE_LIMIT_PER_MIN", 180))
 RATE_LIMIT_BURST = max(1, _env_int("ECHOWAY_RATE_LIMIT_BURST", 60))
+# 示例数据包开关：程序与示例分离，发布版默认关闭；演示/验收时设 ECHOWAY_EXAMPLES=1。
+EXAMPLES_ENABLED = _env_bool("ECHOWAY_EXAMPLES", False)
 
 # ---------------------------------------------------------------------------
 # 上限（与 docs/API.md 的 /api/health limits 一致）
@@ -67,10 +73,10 @@ MAX_TEXT_CHARS = 1000
 MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024
 
-# 音频缓存：契约要求至少保留 15 分钟；默认 20 分钟（1200s），可用环境变量覆盖。
-AUDIO_TTL_SEC = _env_int("ECHOWAY_AUDIO_TTL_SEC", 1200)
+# 音频 / TTS 缓存：默认 10 分钟到期清理，可用环境变量覆盖（仅内存，不落盘）。
+AUDIO_TTL_SEC = _env_int("ECHOWAY_AUDIO_TTL_SEC", 600)
 AUDIO_CACHE_MAX = _env_int("ECHOWAY_AUDIO_CACHE_MAX", 400)
-TTS_CACHE_TTL_SEC = _env_int("ECHOWAY_TTS_CACHE_TTL_SEC", 3600)
+TTS_CACHE_TTL_SEC = _env_int("ECHOWAY_TTS_CACHE_TTL_SEC", 600)
 TTS_CACHE_MAX = _env_int("ECHOWAY_TTS_CACHE_MAX", 300)
 TRANSLATE_CACHE_TTL_SEC = _env_int("ECHOWAY_TRANSLATE_CACHE_TTL_SEC", 24 * 3600)
 TRANSLATE_CACHE_MAX = _env_int("ECHOWAY_TRANSLATE_CACHE_MAX", 3000)
@@ -124,17 +130,38 @@ LOCAL_EN_ZH_MODEL = os.environ.get("ECHOWAY_LOCAL_EN_ZH_MODEL", "Helsinki-NLP/op
 LOCAL_TRANSLATE_MAX_CHARS = _env_int("ECHOWAY_LOCAL_TRANSLATE_MAX_CHARS", 400)
 
 # ---------------------------------------------------------------------------
-# OpenDev（NextRouter）官方算力：OpenAI 兼容 LLM 翻译（可选，默认关闭）
+# AI API（OpenAI 兼容，可选）：翻译主提供方 + 朗读主提供方
 # ---------------------------------------------------------------------------
-# 赛事提供的 OpenDev 通行证可用 OpenAI 兼容协议调用大模型：
-#   BASE URL https://api.openai-next.com/v1（带 /v1），Authorization: Bearer <key>
-# 设置 ECHOWAY_OPENDEV_API_KEY 后启用；它作为翻译主提供方（优先于 MyMemory），
-# 失败时自动回退 MyMemory（及本地回退，如开启）。Key 只从环境变量读取，绝不写入仓库。
-OPENDEV_API_KEY = os.environ.get("ECHOWAY_OPENDEV_API_KEY", "").strip()
-OPENDEV_BASE_URL = (os.environ.get("ECHOWAY_OPENDEV_BASE_URL", "https://api.openai-next.com/v1").strip()
-                    or "https://api.openai-next.com/v1").rstrip("/")
-OPENDEV_MODEL = os.environ.get("ECHOWAY_OPENDEV_MODEL", "deepseek-v4-flash").strip() or "deepseek-v4-flash"
-OPENDEV_TIMEOUT_SEC = _env_int("ECHOWAY_OPENDEV_TIMEOUT_SEC", 25)
+# 新名 ECHOWAY_AI_API_KEY 与旧名 ECHOWAY_OPENDEV_API_KEY 二选一均可；
+# 缺省模型保持已验证的 deepseek-v4-flash，避免未经验证的默认模型切换。
+AI_API_KEY = (os.environ.get("ECHOWAY_AI_API_KEY", "").strip()
+              or os.environ.get("ECHOWAY_OPENDEV_API_KEY", "").strip())
+AI_BASE_URL = (os.environ.get("ECHOWAY_AI_BASE_URL", "").strip()
+               or os.environ.get("ECHOWAY_OPENDEV_BASE_URL", "").strip()
+               or "https://api.openai-next.com/v1").rstrip("/")
+AI_MODEL = (os.environ.get("ECHOWAY_AI_MODEL", "").strip()
+            or os.environ.get("ECHOWAY_OPENDEV_MODEL", "").strip()
+            or "deepseek-v4-flash")
+AI_TIMEOUT_SEC = _env_int("ECHOWAY_AI_TIMEOUT_SEC",
+                          _env_int("ECHOWAY_OPENDEV_TIMEOUT_SEC", 25))
+# AI 语音合成（OpenAI 兼容 /audio/speech）：默认多模型链，任一成功即用；
+# 未配置 Key 或全部失败时自动回退 edge-tts。
+AI_TTS_MODEL = os.environ.get("ECHOWAY_AI_TTS_MODEL", "tts-1").strip() or "tts-1"
+AI_TTS_MODELS = [m.strip() for m in os.environ.get(
+    "ECHOWAY_AI_TTS_MODELS", "tts-1,tts-1-hd,qwen3-tts-flash").split(",") if m.strip()]
+if AI_TTS_MODEL not in AI_TTS_MODELS:
+    AI_TTS_MODELS.insert(0, AI_TTS_MODEL)
+AI_TTS_VOICES = {
+    "yue": os.environ.get("ECHOWAY_AI_TTS_VOICE_YUE", "alloy").strip() or "alloy",
+    "zh": os.environ.get("ECHOWAY_AI_TTS_VOICE_ZH", "alloy").strip() or "alloy",
+    "en": os.environ.get("ECHOWAY_AI_TTS_VOICE_EN", "alloy").strip() or "alloy",
+}
+AI_TTS_QWEN_VOICES = {"yue": "Cherry", "zh": "Cherry", "en": "Ethan"}
+# 兼容旧名（文档与既有测试继续使用）
+OPENDEV_API_KEY = AI_API_KEY
+OPENDEV_BASE_URL = AI_BASE_URL
+OPENDEV_MODEL = AI_MODEL
+OPENDEV_TIMEOUT_SEC = AI_TIMEOUT_SEC
 
 # ---------------------------------------------------------------------------
 # TTS（edge-tts）

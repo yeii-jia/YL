@@ -2,6 +2,14 @@
 
 本文件按日期记录对 EchoWay 的实质改动。更完整的「读到了什么 → 为什么改 → 怎么验证 → 还没做什么」见 [`docs/IMPROVEMENT_LOG_20261228.md`](docs/IMPROVEMENT_LOG_20261228.md)。
 
+## 2026-12-30
+
+### 整合
+- 将开放 PR #2（`yiyuezhixia-oss/YL:echoway-v07`，头 `320ab58`）与 12-29 的 `main` 做三方整合：接入课堂版 v0.2 的后台 / 笔记 / 常用句 / 设置页、浏览器朗读兜底、可选示例包、AI TTS 回退、状态 `verified`、`requirements.lock.txt`、`tests/testset` 与 `docs/COMMERCIAL.md`。
+- 保留 12-28 的 `SecurityMiddleware` 访问边界、令牌输入与 CI 修复；解决 4 个冲突文件，补充令牌保护的示例加载、侧栏布局下的令牌条定位、README/API/环境变量口径。
+- 默认值取舍：限流 180/min、缓存 600s、示例关闭；AI 缺省模型保留 `deepseek-v4-flash`，ASR 默认 `beam=5` 保留已验证配置。
+- 本地验证：Python 52/52、前端 10/10、FastAPI 集成 12/12、Edge UI 烟测 17/17、链接 0 断链。完整 E2E / 冒烟 / testset 未在本机复跑。
+
 ## 2026-12-29
 
 ### 发布

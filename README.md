@@ -1,11 +1,13 @@
 # 一路同声 · EchoWay
 
-> **粤 · 普 · 英 实时同传与无障碍字幕助手**  
+> **课堂实时字幕与双语笔记 · 粤 / 普 / 英**（Python FastAPI + 原生 JS，本地单机运行；拍照翻译为实验功能）  
 > NexusHK 2027 · 赛道四 Voice & Multimodal（语音与多模态）· 队伍「一路」
 
-在港校课堂、黑客松现场、茶餐厅和诊所里，**粤语、普通话、英语常常在同一句话里切换**。内地来港同学听不懂粤语授课，国际交换生跟不上中英夹杂，听障同学没有实时字幕，旅客看不懂菜单和告示。
+首发场景是**课堂**：粤语、普通话、英语常常在同一节课里切换，内地来港同学听不懂粤语授课，国际交换生跟不上中英夹杂，听障同学没有实时字幕。付费方定位为培训机构/课程主办方（待试点验证），无障碍显示是基础要求，拍照翻译降为实验功能。
 
 **一路同声 EchoWay** 把"听、看、说"合成一个闭环：现场说出的话，**本机**识别后变成另一种语言的双语字幕，并用粤语 / 普通话 / English 神经语音读给你听；看不懂的菜单、告示、幻灯片，拍下来，**本机** OCR 后逐行翻译并朗读。它为大屏投屏与读屏软件而设计，也把每阶段的真实延迟显示在界面上。
+
+> **v0.2 课堂版收口**：首屏聚焦语言选择、开始聆听与字幕区，朗读设置与延迟详情折叠，并新增课堂笔记 / 常用句 / 设置页；示例数据与程序分离，发布版默认不带示例（验收/演示时设 `ECHOWAY_EXAMPLES=1`）；默认只允许同源请求与显式白名单，提供可选访问令牌 `ECHOWAY_ACCESS_TOKEN`（局域网/机构部署必须设置）与每客户端限流；ASR 默认保持已验证的 `beam=5`（`ECHOWAY_ASR_BEAM_SIZE` 可调）。商用验收底线与已知限制见 `docs/COMMERCIAL.md`。真实用户试点尚未进行，未过延迟与试点底线前只称试点版。
 
 > 不是"上传整段录音等云端返回"：语音识别在本机完成（音频不离开设备），字幕边听边出，朗读与翻译并行；拍照翻译走同一套翻译与朗读管线。
 
@@ -37,7 +39,7 @@
 | ♿ 无障碍 | 字幕字号 ±（90%–140%，大屏 86%–128%）、高对比模式、`aria-live` 读屏播报、`role=log` 字幕流、空格键说话、Tab 焦点可见、全部语音配文字、移动端 390×844 无横向溢出 |
 | 📝 课堂笔记 | 一键导出双语笔记（`echoway-captions.txt`，Markdown 文本含时间戳）；会话历史存 `localStorage`，刷新可回看 |
 | ⏱️ 延迟仪表 | 每句显示 ASR / 翻译 / **字幕上屏** / TTS / 端到端真实耗时（命中缓存时标"缓存"）；字幕上屏与语音就绪分列，不隐藏等待 |
-| 🔒 隐私优先 | 音频与图片只在本机识别、不落盘、不离开设备；仅待翻译文本发往 AI 翻译服务（接入赛事官方 OpenDev 大模型；未配置 Key 时回退 MyMemory）、待朗读文本发往 edge-tts；无需自备 Key、无数据库；服务端仅内存缓存音频（20 分钟） |
+| 🔒 隐私优先 | 音频与图片只在本机识别、不落盘、不离开设备；仅待翻译文本发往 AI 翻译服务（接入赛事官方 OpenDev 大模型；未配置 Key 时回退 MyMemory）、待朗读文本发往 edge-tts；无需自备 Key、无数据库；服务端仅内存缓存音频（默认 10 分钟） |
 | 🧯 降级与容错 | 翻译失败仍显示原文并标注可重试；TTS 失败不阻塞字幕；后端离线时页面给出中文提示与重试；所有错误有可读中文信息 |
 
 ## 快速开始
@@ -62,6 +64,8 @@ pip install -r requirements.txt
 python app.py
 ```
 
+> 发布版默认不带示例按钮（`ECHOWAY_EXAMPLES=0`）。本地演示或跑既有演示脚本前，请先设置 `ECHOWAY_EXAMPLES=1`（PowerShell：`$env:ECHOWAY_EXAMPLES='1'; python app.py`；macOS / Linux：`ECHOWAY_EXAMPLES=1 python app.py`），或把它写进本机 `.env`。
+
 浏览器打开 **http://127.0.0.1:8000** 。  
 `app.py` 一个入口同时提供 API 与前端静态页（`web/` 缺失时会显示占位页，可只当 API 用）。健康检查：`GET http://127.0.0.1:8000/api/health`。
 
@@ -71,17 +75,21 @@ python app.py
 |---|---|---|
 | `PORT` | `8000` | 服务端口（`HOST` 默认 `127.0.0.1`） |
 | `ECHOWAY_ACCESS_TOKEN` | 空 | 可选访问令牌：设置后除 `/api/health` 外的 API 必须在页面顶部输入令牌，或由脚本带 `X-EchoWay-Token` / `Authorization: Bearer …`；令牌只存浏览器 `sessionStorage` |
-| `ECHOWAY_ALLOWED_ORIGINS` | 空 | 额外允许的跨站来源（逗号分隔）；同源默认允许，不配置时不开放任何跨站来源 |
-| `ECHOWAY_RATE_LIMIT_PER_MIN` / `ECHOWAY_RATE_LIMIT_BURST` | `240` / `60` | 每客户端每分钟 / 短时突发请求上限；设为 `0` 关闭限流（不推荐） |
+| `ECHOWAY_ALLOWED_ORIGINS` | 空 | 额外允许的跨站来源（逗号分隔）；同源默认允许，不配置时不开放任何跨站来源。兼容旧名 `ECHOWAY_CORS_ORIGINS`，两者合并解析 |
+| `ECHOWAY_RATE_LIMIT_PER_MIN` / `ECHOWAY_RATE_LIMIT_BURST` | `180` / `60` | 每客户端每分钟 / 短时突发请求上限；设为 `0` 关闭限流（不推荐） |
+| `ECHOWAY_EXAMPLES` | `0` | 示例包开关：`1` 时才挂载 `/samples` 并让 `/api/examples` 返回粤/普/英/混说音频与菜单/告示图片 |
 | `ECHOWAY_ASR_MODEL` | `small` | `base`（更快、质量差）/ `small` / `medium`；模型缓存在 `~/.cache/huggingface`，**仓库内不含权重** |
 | `ECHOWAY_ASR_DEVICE` / `ECHOWAY_ASR_COMPUTE` | `cpu` / `int8` | 有 GPU 时可改 `cuda` / `float16`（未做基准） |
 | `ECHOWAY_LOCAL_MT=1` | 关 | 启用本地 Marian 翻译回退（仅 `zh→en` 有本机缓存模型；另需 `pip install -r requirements-local-mt.txt`，**默认关闭**，见 `docs/EVALUATION.md §4.3`） |
-| `ECHOWAY_OPENDEV_API_KEY` | 空 | 可选：赛事官方 OpenDev 额度 Key（在 `credits.next-router.org` 创建）；**设置后翻译默认走官方大模型**，不设/失败自动回退 MyMemory。只放服务端环境变量或 `.env`（已 gitignore），**不要写进前端或提交到仓库**；示例见 `.env.example` |
-| `ECHOWAY_OPENDEV_MODEL` / `ECHOWAY_OPENDEV_BASE_URL` | `deepseek-v4-flash` / `https://api.openai-next.com/v1` | 官方 OpenAI 兼容端点与模型；换模型只改环境变量（候选与实测见 `docs/EVALUATION.md §12`） |
-| `ECHOWAY_TRANSLATE_PROVIDER` | `auto` | `auto`（有 OpenDev Key → `opendev` 主、`mymemory` 回退；无 Key → `mymemory`）/ `opendev` / `mymemory` / `local` |
+| `ECHOWAY_AI_API_KEY` | 空 | 可选：AI API Key（OpenAI 兼容，正式部署填自己的；旧名 `ECHOWAY_OPENDEV_API_KEY` 兼容）；**设置后翻译优先走 AI、失败回退 MyMemory，朗读优先走 AI 合成、失败回退 edge-tts**。只放服务端环境变量或 `.env`（已 gitignore），**不要写进前端或提交到仓库**；示例见 `.env.example` |
+| `ECHOWAY_AI_MODEL` / `ECHOWAY_AI_BASE_URL` / `ECHOWAY_AI_TTS_MODEL` | `deepseek-v4-flash` / `https://api.openai-next.com/v1` / `tts-1` | OpenAI 兼容端点、翻译模型与朗读模型；缺省保持已验证的 `deepseek-v4-flash`，换模型只改环境变量（旧名 `ECHOWAY_OPENDEV_*` 兼容） |
+| `ECHOWAY_AUDIO_TTL_SEC` / `ECHOWAY_TTS_CACHE_TTL_SEC` | `600` / `600` | 音频与 TTS 内存缓存 TTL（秒），默认 10 分钟到期清理，不落盘 |
+| `ECHOWAY_TRANSLATE_PROVIDER` | `auto` | `auto`（有 AI Key → AI 主、`mymemory` 回退；无 Key → `mymemory`）/ `ai`（同 `opendev`）/ `mymemory` / `local` |
 | `HF_ENDPOINT` | 自动 | Hugging Face 镜像；不设置时启动脚本探测 `huggingface.co` 不可达则用 `https://hf-mirror.com` |
 
 ### 体验路径（约 2 分钟）
+
+> 以下示例按钮需要以 `ECHOWAY_EXAMPLES=1` 启动；未开启时可跳过第 2、5 步的示例入口，直接使用麦克风 / 上传图片。
 
 1. 打开首页，等右上角状态变为 **「本地引擎 · 就绪」**（`GET /api/health` 秒回、模型后台加载；首次无缓存时先显示 **「本地引擎 · 模型加载中…」** 并提示正在下载约 460MB，就绪后自动变为「就绪」；加载期间「拍照翻译」可用，语音同传会提示稍候）。
 2. 点左侧 **「示例：粤语课堂」**（或 **「English lecture」/「中英混说」**），数秒后出现双语字幕与耗时；也可直接点麦克风开始说话（首次会请求麦克风权限）。
@@ -98,7 +106,7 @@ python app.py
 
 # 终端 2：
 python -m unittest discover -s tests -p "test_*.py"   # 单元测试 52 项（无需服务，约 1s）
-node tests/test_web_utils.mjs                          # 前端工具函数 9 项（Node 18+，无需服务与浏览器）
+node tests/test_web_utils.mjs                          # 前端工具函数 10 项（Node 18+，无需服务与浏览器）
 python tools/link_audit.py                             # 文档站内链接审计（21 文件 116 链接，0 断链）
 python server/smoke_test.py        # 后端 48 项冒烟（约 90–120s）
 python tools/ui_e2e.py             # Playwright 真实浏览器端到端 25 项（约 3–5 分钟），产出 docs/E2E_REPORT.md + 截图
@@ -109,6 +117,8 @@ python tools/record_demo.py --profile short        # 1 分钟演示（需已装 
 python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 ```
 
+> 示例 / E2E 前置：先设 `ECHOWAY_EXAMPLES=1` 并重启服务，示例按钮与 `/samples` 才可用；否则现有依赖示例按钮的脚本会按预期找不到示例入口。
+>
 > 录屏前置：`python -m playwright install chromium ffmpeg`（或已有本机 Chrome；脚本使用 `channel="chrome"`）。
 >
 > CI：每次 push 自动运行单元测试、前端自测与链接审计（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）。没有 Node 或未装 Playwright 时，跳过对应行即可。
@@ -166,10 +176,10 @@ python tools/record_demo.py --profile walkthrough  # 2–3 分钟完整流程
 
 | 数据 | 是否离开本机 | 存储 |
 |---|---|---|
-| 麦克风/上传音频 | **不**（ASR 本机推理；音频不发送到任何云端） | 仅服务端内存缓存 ≤20 分钟（供重播/流式取回），不落盘；不上传存储 |
+| 麦克风/上传音频 | **不**（ASR 本机推理；音频不发送到任何云端） | 仅服务端内存缓存（默认 ≤10 分钟，供重播/流式取回），不落盘；不上传存储 |
 | 图片 | **不**（OCR 本机推理；原图不发送到云端） | 不落盘；页面内存预览；刷新即清 |
 | 待翻译文本（ASR 原文或 OCR 行文本） | **是** → AI 翻译服务（OpenDev `api.openai-next.com`；未配置 Key 或失败时回退 MyMemory） | 服务端内存缓存（24h，按文本哈希）；可选本地 MT 回退（默认关） |
-| 待朗读文本（原文或译文） | **是** → edge-tts 神经语音服务 | 服务端内存缓存（1h，按文本+音色+语速） |
+| 待朗读文本（原文或译文） | **是** → edge-tts 神经语音服务（配 AI Key 时优先 AI TTS，失败回退） | 服务端内存缓存（默认 10 分钟，按文本+音色+语速） |
 | 字幕历史 | 否 | 仅浏览器 `localStorage`，可"清空"一键删除 |
 | API Key | 否 | 默认无需任何 Key；可选 `ECHOWAY_OPENDEV_API_KEY` 仅存本机环境变量 / `.env`（已 gitignore），不进前端、不入库；仓库无密钥、无模型权重 |
 
@@ -205,7 +215,7 @@ YL/
 │  ├─ demo/ (两版 mp4 + srt + 旁白 json + slides/)
 │  ├─ benchmark/ (12-27 固定 4 样本延迟基准 JSON + 两阶段探针 JSON)
 │  └─ screenshots/ (E2E 实拍 + demo 关键帧)
-├─ tests/                  # test_core.py（40 项）· test_security.py（12 项）· test_web_utils.mjs（前端 9 项）
+├─ tests/                  # test_core.py（40 项）· test_security.py（12 项）· test_web_utils.mjs（前端 10 项）· testset/ 验收测试集
 ├─ tools/                  # ui_e2e.py · a11y_audit.py · state_probes.py · record_demo.py · loading_ui_check.py · link_audit.py · latency_breakdown.py
 ├─ .github/workflows/ci.yml  # GitHub Actions：单测 + 前端自测 + 链接审计
 └─ README.md · LICENSE
@@ -217,7 +227,7 @@ YL/
 |---|---|---|
 | 后端冒烟 | **48/48 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 48/48**；12-25 冷缓存 44/48→46/48 的失败项均为 edge-tts 上游瞬时抖动，重试 2→3 次后减少，见 `§12.7`） | `python server/smoke_test.py` · 摘要见 `docs/EVALUATION.md §2`、`§12` |
 | 全新环境复现 | 空目录 + 全新 venv 按 README 安装启动：**48/48 通过**；同时发现并修复 PyAV 版本坑（`av 19` 不兼容 → 固定 `av<17`） | `docs/EVALUATION.md §9.2` |
-| 单元测试 / 静态审计 / CI | Python **52/52**（原 39 项 + TTS 缺依赖可读降级 1 项 + 访问边界 12 项：同源/CORS、访问令牌、令牌桶限流）· 前端 util **9/9** · ES Module 语法检查 · 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
+| 单元测试 / 静态审计 / CI | Python **52/52**（原 39 项 + TTS 缺依赖可读降级 1 项 + 访问边界 12 项：同源/CORS、访问令牌、令牌桶限流）· 前端工具 **10/10**（新增浏览器语音包选择）· ES Module 语法检查 · 文档链接 **0 断链**；GitHub Actions 每次 push 自动跑 | `tests/` · `tools/link_audit.py` · `.github/workflows/ci.yml` |
 | 一键启动 | Windows `start.ps1` 实机验证：复用当前 Python（`-NoVenv`）与全新克隆自动建 `.venv` 两条路径；macOS/Linux 的 `start.sh` 仅代码审查、未实机运行 | `docs/EVALUATION.md §9.3` |
 | 浏览器端到端 E2E | **25/25 通过**（12-16 首次；12-20、12-25、**12-27 复跑均 25/25**；12-27 字幕先行后 B1 12.1s（抓取瞬间脚注 `ASR 7.4s · MT 4.4s · 字幕 11.8s · TTS 合成中`）、B2 8.9s、C1 13 行 14.9s、F4/F4b 无异常/无 5xx） | [`docs/E2E_REPORT.md`](docs/E2E_REPORT.md) · 截图 `docs/screenshots/` |
 | 无障碍静态审计 | **桌面 3 视图 + 移动端 3 视图 全部 0 问题**（对比度/可访问名/标题层级/触控尺寸/滚动） | [`docs/A11Y_REPORT.md`](docs/A11Y_REPORT.md) |
@@ -261,6 +271,7 @@ YL/
 | 文档 | 内容 |
 |---|---|
 | [`docs/PRODUCT.md`](docs/PRODUCT.md) | 问题、用户、方案、功能、指标与边界 |
+| [`docs/COMMERCIAL.md`](docs/COMMERCIAL.md) | v0.2 课堂场景定位、付费方假设、商用验收底线、隐私明示与部署边界 |
 | [`docs/API.md`](docs/API.md) | 全部端点、请求/响应、错误码、时限 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 系统架构、模块职责、实时/图片数据流、隐私边界、失败降级矩阵与扩展点 |
 | [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md) | 模型选型、环境与网络、ASR/MT/TTS/OCR 可行性、最终配置 |
@@ -276,6 +287,8 @@ YL/
 | [`docs/PLATFORM_UPDATE_1227.md`](docs/PLATFORM_UPDATE_1227.md) | 12-27 官方 CP3 体检反馈逐条回应、平台粘贴稿、队友认领清单 |
 | [`docs/LOADING_UI_CHECK.md`](docs/LOADING_UI_CHECK.md) | 模型加载期 UI 状态与拦截行为验证（5/5） |
 | [`docs/IMPROVEMENT_LOG_20261228.md`](docs/IMPROVEMENT_LOG_20261228.md) | 12-28 读仓库与选手平台后的改进清单、实施记录、验证与未完成项 |
+| [`docs/IMPROVEMENT_LOG_20261230.md`](docs/IMPROVEMENT_LOG_20261230.md) | 12-30 整合 PR #2 课堂版 v0.2 的三方合并、取舍与本地验证 |
+| [`tests/testset/README.md`](tests/testset/README.md) | 34 例 API + 27 例浏览器验收测试集（与发布版程序分离） |
 | [`CHANGELOG.md`](CHANGELOG.md) | 按日期汇总的代码与文档改动记录 |
 
 ## 排障
@@ -290,7 +303,7 @@ YL/
 - **翻译报错/超限**：若配置了 `ECHOWAY_OPENDEV_API_KEY`，检查 Key 是否过期/额度用尽（`credits.next-router.org`）与网络能否访问 `api.openai-next.com`；OpenDev 失败会自动回退 MyMemory，均失败时稍后重试（命中缓存），或 `ECHOWAY_LOCAL_MT=1` 启用本地回退（仅 zh→en，需安装 `requirements-local-mt.txt`）。
 - **TTS 无声音 / 偶发 502「语音合成失败」**：检查系统音量与浏览器自动播放策略（首次交互后才允许播放）；edge-tts 端点（`speech.platform.bing.com`）在部分网络下会瞬时不可达，默认重试 2 次（共最多 3 次尝试，指数退避 0.6/1.2s；`ECHOWAY_TTS_RETRIES` / `ECHOWAY_TTS_TIMEOUT_SEC` 可调），仍失败时字幕照常显示（TTS 不阻塞字幕），稍后重试即可；也可切换音色或点字幕重播。
 - **页面顶部提示「需要访问令牌」或脚本返回 401**：服务端设置了 `ECHOWAY_ACCESS_TOKEN`。在页面顶部输入同一个值即可（只保存在本次浏览器会话）；脚本带 `X-EchoWay-Token: <值>` 或 `Authorization: Bearer <值>`。`/api/health` 不需要令牌。
-- **接口返回 429「请求过于频繁」**：触发每客户端限流（默认 240 次/分钟、突发 60）；等待 `Retry-After` 秒，或调整 `ECHOWAY_RATE_LIMIT_PER_MIN` / `ECHOWAY_RATE_LIMIT_BURST`。不建议关闭限流。
+- **接口返回 429「请求过于频繁」**：触发每客户端限流（默认 180 次/分钟、突发 60）；等待 `Retry-After` 秒，或调整 `ECHOWAY_RATE_LIMIT_PER_MIN` / `ECHOWAY_RATE_LIMIT_BURST`。不建议关闭限流。
 - **单元测试报 `No module named 'edge_tts'` 或 TTS 返回 503 `tts_unavailable`**：`edge-tts` 自 12-28 起为可选导入，缺它时单测/ASR/翻译仍可运行，但朗读不可用；执行 `pip install -r requirements.txt` 后重启服务即可。
 - **在线展示页（GitHub Pages）打不开 / 图片视频加载不全**：国内网络访问 `yeii-jia.github.io` 不稳定（实测主页面 200，但图片/视频偶发连接重置）。可在本地预览同一展示页：仓库根目录执行 `python -m http.server 8080 -d docs` 后打开 `http://127.0.0.1:8080/`；或直接按「快速开始」运行本应用（`http://127.0.0.1:8000`）查看真实功能。
 - **国内网络**：Hugging Face 自动走 `hf-mirror.com`；`edge-tts`、`api.openai-next.com`（OpenDev）与 MyMemory 需要可访问对应服务（OpenDev 不可达时自动回退 MyMemory）。

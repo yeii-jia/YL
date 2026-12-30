@@ -101,8 +101,8 @@ def test_health(base: str):
         and h.get("asr", {}).get("engine") == "faster-whisper"
         and bool(h.get("asr", {}).get("model"))
         and h.get("ocr", {}).get("ready") is True
-        and h.get("translate", {}).get("ready") is True
-        and h.get("tts", {}).get("ready") is True
+        and h.get("translate", {}).get("configured") is True
+        and h.get("tts", {}).get("configured") is True
         and len(h.get("voices", [])) == 7
         and h.get("limits", {}).get("max_audio_mb") == 25
     )

@@ -8,16 +8,18 @@ import {
 } from './engine.js';
 import { initLive, api as live } from './live.js';
 import { initPhoto } from './photo.js';
+import { initPages } from './pages.js';
 import { toast } from './ui.js';
 
-const TABS = ['live', 'photo', 'about'];
-const TAB_LABEL = { live: '实时同传', photo: '拍照翻译', about: '关于' };
-const KEY_TAB = { 1: 'live', 2: 'photo', 3: 'about' };
+const TABS = ['live', 'notes', 'phrases', 'photo', 'settings', 'about'];
+const TAB_LABEL = { live: '实时字幕', notes: '课堂笔记', phrases: '常用句', photo: '拍照翻译', settings: '设置', about: '关于' };
+const KEY_TAB = { 1: 'live', 2: 'notes', 3: 'phrases', 4: 'photo', 5: 'settings', 6: 'about' };
 
 /* ---------------- 标签页 ---------------- */
 function setTab(name, { focus = false, silent = false } = {}) {
   if (!TABS.includes(name)) return;
   state.view = name;
+  document.body.dataset.view = name;
   for (const t of $$('.tab[data-tab]')) {
     const on = t.dataset.tab === name;
     t.classList.toggle('is-active', on);
@@ -33,9 +35,7 @@ function setTab(name, { focus = false, silent = false } = {}) {
     const sc = $('#about-scroll');
     if (sc) sc.scrollTop = 0;
   }
-  if (name === 'photo') {
-    document.dispatchEvent(new CustomEvent('echoway:view-photo'));
-  }
+  document.dispatchEvent(new CustomEvent(`echoway:view-${name}`));
   if (!silent) announce(`已切换到${TAB_LABEL[name]}页`);
   if (focus) {
     const tab = document.getElementById(`tab-${name}`);
@@ -157,7 +157,7 @@ function onKeyDown(e) {
     live.toggleSpeak();
     return;
   }
-  if (key === '1' || key === '2' || key === '3') {
+  if (KEY_TAB[key]) {
     e.preventDefault();
     setTab(KEY_TAB[key]);
   }
@@ -180,11 +180,11 @@ function bindKeys() {
 function bindEngineFeedback() {
   onEngineChange((now, prev) => {
     if (now === 'ready' && prev === 'offline') {
-      toast('本地引擎已重新连接，可以开始同传了。', { kind: 'success', title: '已连接', duration: 2600 });
-      announce('本地引擎已连接');
+      toast('已连接，可以开始了。', { kind: 'success', title: '已连接', duration: 2600 });
+      announce('已连接');
     } else if (now === 'offline' && prev === 'ready') {
-      toast('与本地引擎的连接中断，正在自动重连…', { kind: 'error', title: '引擎未连接', duration: 3000 });
-      announce('本地引擎连接中断');
+      toast('连接中断，正在重新连接…', { kind: 'error', title: '未连接', duration: 3000 });
+      announce('连接中断');
     }
   });
 }
@@ -201,6 +201,7 @@ function boot() {
   // 引擎与两个视图
   try { bindEngineUI(); } catch (err) { console.error('[EchoWay] 引擎 UI 初始化失败', err); }
   try { initLive(); } catch (err) { console.error('[EchoWay] 实时同传初始化失败', err); }
+  try { initPages(); } catch (err) { console.error('[EchoWay] 笔记/常用句/设置初始化失败', err); }
   try { initPhoto(); } catch (err) { console.error('[EchoWay] 拍照翻译初始化失败', err); }
   try { bindTabs(); } catch (err) { console.error('[EchoWay] 标签页初始化失败', err); }
   try { bindA11y(); } catch (err) { console.error('[EchoWay] 无障碍设置初始化失败', err); }

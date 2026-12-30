@@ -37,7 +37,7 @@ jobs:
           set -e
           for f in web/js/*.js; do node --input-type=module --check < "$f"; done
 
-      - name: 前端纯函数单元测试（web/js/util.js，9 项）
+      - name: 前端纯函数单元测试（web/js/util.js，10 项）
         run: node tests/test_web_utils.mjs
 
       - name: 文档站内链接审计（README / docs 全部 .md 与 .html）

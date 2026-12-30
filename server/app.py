@@ -11,7 +11,8 @@
   POST /api/image/translate
   GET  /                 -> web/index.html（web/ 可能为空，容错）
   GET  /assets/...       -> web/ 下静态文件
-  GET  /samples/...      -> 仓库 samples/
+  GET  /api/examples     -> 示例清单（仅 ECHOWAY_EXAMPLES=1 时有内容）
+  GET  /samples/...      -> 示例包（仅 ECHOWAY_EXAMPLES=1 时挂载）
 """
 from __future__ import annotations
 
@@ -253,22 +254,18 @@ def _join_tts_text(parts: list[str], lang: str) -> str:
 @app.get("/api/health")
 async def api_health(request: Request):
     local = translate.local_status()
-    order = translate.provider_order()
     return {
         "status": "ok",
         "name": config.NAME,
         "version": config.VERSION,
         "asr": asr.status(),
         "translate": {
-            "provider": order[0] if order else "mymemory",
-            "fallback": order[1] if len(order) > 1 else None,
-            "ready": True,
-            "provider_order": order,
+            **translate.status(),
             "mymemory_email": bool(config.MYMEMORY_EMAIL),
             "opendev": translate.opendev_status(),
             "local": local,
         },
-        "tts": {"provider": "edge-tts", "ready": tts.dependency_available(), "cache": tts.cache_stats()},
+        "tts": tts.status(),
         "ocr": ocr.status(),
         "auth": {
             "required": bool(config.ACCESS_TOKEN),
@@ -281,6 +278,8 @@ async def api_health(request: Request):
             "max_text_chars": config.MAX_TEXT_CHARS,
         },
         "audio_cache": audio_store.store.stats(),
+        "examples_enabled": config.EXAMPLES_ENABLED,
+        "auth_required": bool(config.ACCESS_TOKEN),
     }
 
 
@@ -506,7 +505,7 @@ async def api_utterance(
 
 
 # ---------------------------------------------------------------------------
-# GET /api/audio/{id} —— 读取内存缓存中的 TTS 音频（保留 20 分钟）
+# GET /api/audio/{id} —— 读取内存缓存中的 TTS 音频（默认保留 10 分钟）
 # ---------------------------------------------------------------------------
 _AUDIO_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{3,48}$")
 
@@ -675,6 +674,30 @@ async def api_image_translate(
 
 
 # ---------------------------------------------------------------------------
+# GET /api/examples —— 示例清单（示例数据与程序逻辑分离；发布版默认关闭）
+# ---------------------------------------------------------------------------
+_EXAMPLE_MANIFEST = {
+    "audio": [
+        {"key": "yue", "label": "粤语课堂", "source": "yue", "url": "/samples/lecture_yue.mp3", "filename": "lecture_yue.mp3", "meta": "粤→英"},
+        {"key": "zh", "label": "普通话课堂", "source": "zh", "url": "/samples/lecture_zh.mp3", "filename": "lecture_zh.mp3", "meta": "普→英"},
+        {"key": "en", "label": "English lecture", "source": "en", "url": "/samples/lecture_en.mp3", "filename": "lecture_en.mp3", "meta": "EN→中"},
+        {"key": "mixed", "label": "中英混说", "source": "auto", "url": "/samples/lecture_mixed.mp3", "filename": "lecture_mixed.mp3", "meta": "粤+术语 · 自动"},
+    ],
+    "photo": [
+        {"key": "menu", "label": "茶餐厅菜单", "url": "/samples/menu_zh.png", "filename": "menu_zh.png", "meta": "中文 → English"},
+        {"key": "notice", "label": "English notice", "url": "/samples/notice_en.png", "filename": "notice_en.png", "meta": "English → 中文"},
+    ],
+}
+
+
+@app.get("/api/examples")
+async def api_examples():
+    if not config.EXAMPLES_ENABLED:
+        return {"enabled": False, "audio": [], "photo": []}
+    return {"enabled": True, **_EXAMPLE_MANIFEST}
+
+
+# ---------------------------------------------------------------------------
 # /api/* 兜底：方法不允许 → 405 JSON；路径不存在 → 404 JSON。
 # 说明：根路径挂载了 StaticFiles("/")，它会对任意路径"完整匹配"，
 # 若不先注册该兜底路由，GET /api/asr 之类会落进静态目录返回 404 而非 405。
@@ -716,8 +739,7 @@ padding:2px 6px;border-radius:6px}a{color:#8e261a}li{margin:6px 0}small{color:#8
 <body><div class="card"><h1>EchoWay 后端已启动</h1>
 <p>前端静态目录 <code>web/</code> 尚未就绪（缺少 <code>index.html</code>）。请稍后刷新，或直接访问 API：</p>
 <ul><li><a href="/api/health">/api/health</a> — 服务与模型状态</li>
-<li><a href="/docs">/docs</a> — OpenAPI 交互文档</li>
-<li><a href="/samples/">/samples/</a> — 示例音频与图片</li></ul>
+<li><a href="/docs">/docs</a> — OpenAPI 交互文档</li></ul>
 <p><small>EchoWay v__VERSION__ · 本机 ASR / 翻译 / TTS / OCR</small></p></div></body></html>
 """
 
@@ -731,8 +753,8 @@ async def index():
     return HTMLResponse(_PLACEHOLDER_HTML.replace("__VERSION__", config.VERSION), status_code=200)
 
 
-# /samples/... -> 仓库 samples/（示例音频/图片，供前端示例按钮与演示）
-if config.SAMPLES_DIR.is_dir():
+# /samples/... -> 示例包（仅显式开启示例时挂载，发布版不带写死演示）
+if config.EXAMPLES_ENABLED and config.SAMPLES_DIR.is_dir():
     app.mount("/samples", StaticFiles(directory=str(config.SAMPLES_DIR)), name="samples")
 
 # 根挂载兜底：/assets/...、/styles.css、/js/app.js 等全部映射到 web/（html=True 时 / 也可回退 index.html）

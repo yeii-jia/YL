@@ -2,7 +2,7 @@
 """机器翻译：OpenDev（NextRouter）LLM（可选主）+ MyMemory 在线翻译 + 本地 Marian/OPUS NMT（回退）+ 内存缓存。
 
 翻译链（ECHOWAY_TRANSLATE_PROVIDER）：
-  auto             : 若配置 ECHOWAY_OPENDEV_API_KEY → OpenDev LLM → MyMemory → 本地 Marian（若已就绪）→ 抛 TranslateError
+  auto             : 若配置 ECHOWAY_AI_API_KEY（兼容旧名 ECHOWAY_OPENDEV_API_KEY）→ AI API LLM → MyMemory → 本地 Marian（若已就绪）→ 抛 TranslateError
   mymemory         : MyMemory →（若配置 OpenDev）OpenDev →（若本地就绪）本地 → 抛 TranslateError
   opendev          : OpenDev LLM → MyMemory →（若本地就绪）本地 → 抛 TranslateError
   local           : 本地 Marian（若已就绪）→ MyMemory →（若配置 OpenDev）OpenDev → 抛 TranslateError
@@ -10,7 +10,7 @@
 细节：
 - 中文书写同族：yue / zh 都按 zh-CN 处理；目标与源同族（yue↔zh）直接原样返回（provider=passthrough，ms=0）；
 - OpenDev（NextRouter）官方算力：OpenAI 兼容 /chat/completions，默认模型 deepseek-v4-flash；
-  用环境变量 ECHOWAY_OPENDEV_API_KEY 开启（Key 不入库、不写日志）；图片逐行翻译走一次批量请求（translate_many），
+  用环境变量 ECHOWAY_AI_API_KEY 开启（兼容旧名 ECHOWAY_OPENDEV_API_KEY）（Key 不入库、不写日志）；图片逐行翻译走一次批量请求（translate_many），
   失败时自动回退逐条翻译链；
 - MyMemory 单次查询限制约 500 字节：长文本按句切块（≤450 字节/块），逐块翻译后按目标语言拼接；
 - MyMemory 可能返回 HTML 实体（&#39; 等）或配额警告，统一解码/识别；
@@ -134,6 +134,16 @@ def _cache_put(key: tuple[str, str, str], text: str, provider: str) -> None:
         while len(_cache) > config.TRANSLATE_CACHE_MAX:
             _cache.popitem(last=False)
 
+
+_last = {"ok": None, "at": None, "provider": None, "error": None}
+
+def status() -> dict:
+    order = provider_order()
+    return {"provider": order[0] if order else None, "fallback": order[1] if len(order)>1 else None,
+            "provider_order": order, "configured": bool(order),
+            "verified": _last["ok"] is True, "last_ok": _last["ok"],
+            "last_at": _last["at"], "last_provider": _last["provider"],
+            "last_error": _last["error"]}
 
 def cache_stats() -> dict:
     with _cache_lock:
@@ -321,7 +331,7 @@ def _clean_llm_text(text: str) -> str:
 def _opendev_chat(messages: list[dict], max_tokens: int = 800) -> str:
     """调用 OpenDev（NextRouter）OpenAI 兼容 /chat/completions，返回清理后的文本。"""
     if not opendev_available():
-        raise TranslateError("OpenDev 未配置 API Key（设置 ECHOWAY_OPENDEV_API_KEY 后启用）")
+        raise TranslateError("OpenDev 未配置 API Key（设置 ECHOWAY_AI_API_KEY 后启用）")
     url = config.OPENDEV_BASE_URL + "/chat/completions"
     payload = {
         "model": config.OPENDEV_MODEL,
@@ -334,7 +344,9 @@ def _opendev_chat(messages: list[dict], max_tokens: int = 800) -> str:
         "Authorization": "Bearer " + config.OPENDEV_API_KEY,
         "Content-Type": "application/json",
         "Accept": "application/json",
-        "User-Agent": "EchoWay/0.1 (OpenDev LLM translate)",
+        # 部分 AI 网关（Cloudflare）会拦截非浏览器 UA（error 1010），统一用浏览器 UA
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36",
     }
     try:
         resp = requests.post(url, json=payload, headers=headers, timeout=config.OPENDEV_TIMEOUT_SEC)
@@ -561,7 +573,7 @@ def _provider_order() -> list[str]:
         order = ["local", "mymemory"] + od
     elif pref == "mymemory":
         order = ["mymemory"] + od
-    elif pref == "opendev":
+    elif pref in ("opendev", "ai"):
         order = od + ["mymemory"] + (["local"] if local_on else [])
     elif local_on:
         order = od + ["mymemory", "local"]
@@ -607,7 +619,7 @@ def translate_text(text: str, source: str, target: str) -> dict:
                 if not out:
                     raise TranslateError("OpenDev 译文为空")
                 ms = int(round((time.perf_counter() - t0) * 1000))
-                _cache_put(key, out, "opendev")
+                _cache_put(key, out, "opendev"); _last.update(ok=True, at=time.time(), provider="opendev", error=None)
                 log.info("翻译完成 opendev(%s) %s→%s %d 字符 %dms：%r → %r",
                          config.OPENDEV_MODEL, src, tgt, len(original), ms, original[:40], out[:60])
                 return {"text": out, "ms": ms, "provider": "opendev"}
@@ -623,7 +635,7 @@ def translate_text(text: str, source: str, target: str) -> dict:
                 if not out:
                     raise TranslateError("MyMemory 译文为空")
                 ms = int(round((time.perf_counter() - t0) * 1000))
-                _cache_put(key, out, "mymemory")
+                _cache_put(key, out, "mymemory"); _last.update(ok=True, at=time.time(), provider="mymemory", error=None)
                 log.info("翻译完成 mymemory %s→%s %d 字符 %dms：%r → %r",
                          src, tgt, len(original), ms, original[:40], out[:60])
                 return {"text": out, "ms": ms, "provider": "mymemory"}
@@ -642,7 +654,7 @@ def translate_text(text: str, source: str, target: str) -> dict:
                 if not out:
                     raise TranslateError("本地翻译结果为空")
                 ms = int(round((time.perf_counter() - t0) * 1000))
-                _cache_put(key, out, "local")
+                _cache_put(key, out, "local"); _last.update(ok=True, at=time.time(), provider="local", error=None)
                 log.info("翻译完成 local %s→%s %d 字符 %dms：%r → %r",
                          src, tgt, len(original), ms, original[:40], out[:60])
                 return {"text": out, "ms": ms, "provider": "local"}
@@ -654,6 +666,7 @@ def translate_text(text: str, source: str, target: str) -> dict:
                 log.warning("本地翻译异常（%s→%s）：%s", src, tgt, e)
 
     detail = "；".join(errors) if errors else "无可用翻译提供方"
+    _last.update(ok=False, at=time.time(), error=detail)
     raise TranslateError(f"翻译失败（{src}→{tgt}）：{detail}")
 
 

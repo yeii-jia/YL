@@ -44,7 +44,7 @@ export class ApiError extends Error {
 }
 
 function networkError() {
-  return new ApiError('无法连接本地引擎。请在项目目录运行 python app.py，然后点击「重新检测」。', {
+  return new ApiError('暂时无法连接，请稍后点击「重新检测」。', {
     status: 0,
     code: 'network',
     offline: true,
@@ -94,7 +94,7 @@ export async function fetchHealth({ signal, timeout = 7000 } = {}) {
   } catch (err) {
     if (err && err.name === 'AbortError') {
       if (timedOut) {
-        throw new ApiError('本地引擎响应超时，可能仍在预热模型。请稍后点击「重新检测」。', { code: 'timeout', offline: true });
+        throw new ApiError('响应超时，请稍后点击「重新检测」。', { code: 'timeout', offline: true });
       }
       throw err;
     }

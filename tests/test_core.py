@@ -77,7 +77,9 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(config.MAX_TEXT_CHARS, 1000)
         self.assertEqual(config.MAX_AUDIO_BYTES, 25 * 1024 * 1024)
         self.assertEqual(config.MAX_IMAGE_BYTES, 12 * 1024 * 1024)
-        self.assertGreaterEqual(config.AUDIO_TTL_SEC, 900, "音频缓存至少保留 15 分钟")
+        self.assertLessEqual(config.AUDIO_TTL_SEC, 900, "v0.2 隐私收口：TTS 音频内存缓存默认不超过 15 分钟")
+        self.assertNotIn("*", config.CORS_ORIGINS, "CORS 禁止通配")
+        self.assertFalse(config.EXAMPLES_ENABLED, "正式版默认不带示例")
         self.assertGreaterEqual(config.AUDIO_CACHE_MAX, 1)
 
     def test_env_parsers(self):
@@ -460,7 +462,8 @@ class TTSRetryTest(unittest.TestCase):
         self.assertEqual(calls["n"], 3)
         self.assertEqual(cm.exception.status, 502)
         self.assertEqual(cm.exception.code, "tts_failed")
-        self.assertIn("语音合成失败（edge-tts）", cm.exception.message)
+        self.assertIn("语音合成失败", cm.exception.message)
+        self.assertIn("edge-tts", cm.exception.message)
 
     def test_missing_edge_tts_is_readable_and_not_retried(self):
         """未安装可选依赖时不应阻塞模块导入，也不该白等三次退避。"""
